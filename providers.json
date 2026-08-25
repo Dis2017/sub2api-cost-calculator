@@ -1,0 +1,396 @@
+{
+  "providers": [
+    {
+      "id": "opencode",
+      "name": "Opencode Go",
+      "mode": "subscription",
+      "windows": [
+        {
+          "type": "5h",
+          "limit": 6,
+          "currency": "USD"
+        },
+        {
+          "type": "week",
+          "limit": 15,
+          "currency": "USD"
+        },
+        {
+          "type": "month",
+          "limit": 30,
+          "currency": "USD"
+        }
+      ],
+      "prices": [
+        {
+          "start": "00:00",
+          "end": "09:00",
+          "in": 0.22,
+          "out": 0.66,
+          "cacheRead": 0.007,
+          "currency": "USD"
+        },
+        {
+          "start": "09:00",
+          "end": "12:00",
+          "in": 0.44,
+          "out": 1.32,
+          "cacheRead": 0.014,
+          "currency": "USD"
+        },
+        {
+          "start": "12:00",
+          "end": "14:00",
+          "in": 0.22,
+          "out": 0.66,
+          "cacheRead": 0.007,
+          "currency": "USD"
+        },
+        {
+          "start": "14:00",
+          "end": "18:00",
+          "in": 0.44,
+          "out": 1.32,
+          "cacheRead": 0.014,
+          "currency": "USD"
+        },
+        {
+          "start": "18:00",
+          "end": "24:00",
+          "in": 0.22,
+          "out": 0.66,
+          "cacheRead": 0.007,
+          "currency": "USD"
+        }
+      ],
+      "recharge": {
+        "type": "fixed",
+        "fixedMonthly": 10,
+        "currency": "USD"
+      }
+    },
+    {
+      "id": "goat",
+      "name": "CommandCode GOAT",
+      "mode": "subscription",
+      "windows": [
+        {
+          "type": "5h",
+          "limit": 12,
+          "currency": "USD"
+        },
+        {
+          "type": "week",
+          "limit": 30,
+          "currency": "USD"
+        },
+        {
+          "type": "month",
+          "limit": 60,
+          "currency": "USD"
+        }
+      ],
+      "prices": [
+        {
+          "start": "00:00",
+          "end": "09:00",
+          "in": 0.22,
+          "out": 0.66,
+          "cacheRead": 0.007,
+          "currency": "USD"
+        },
+        {
+          "start": "09:00",
+          "end": "12:00",
+          "in": 0.44,
+          "out": 1.32,
+          "cacheRead": 0.014,
+          "currency": "USD"
+        },
+        {
+          "start": "12:00",
+          "end": "14:00",
+          "in": 0.22,
+          "out": 0.66,
+          "cacheRead": 0.007,
+          "currency": "USD"
+        },
+        {
+          "start": "14:00",
+          "end": "18:00",
+          "in": 0.44,
+          "out": 1.32,
+          "cacheRead": 0.014,
+          "currency": "USD"
+        },
+        {
+          "start": "18:00",
+          "end": "24:00",
+          "in": 0.22,
+          "out": 0.66,
+          "cacheRead": 0.007,
+          "currency": "USD"
+        }
+      ],
+      "recharge": {
+        "type": "fixed",
+        "fixedMonthly": 10,
+        "currency": "USD"
+      },
+      "enabled": true
+    },
+    {
+      "id": "pro",
+      "name": "CommandCode Pro",
+      "mode": "subscription",
+      "windows": [
+        {
+          "type": "5h",
+          "limit": 14,
+          "currency": "USD"
+        },
+        {
+          "type": "week",
+          "limit": 35,
+          "currency": "USD"
+        },
+        {
+          "type": "month",
+          "limit": 70,
+          "currency": "USD"
+        }
+      ],
+      "prices": [
+        {
+          "start": "00:00",
+          "end": "09:00",
+          "in": 0.22,
+          "out": 0.66,
+          "cacheRead": 0.007,
+          "currency": "USD"
+        },
+        {
+          "start": "09:00",
+          "end": "12:00",
+          "in": 0.44,
+          "out": 1.32,
+          "cacheRead": 0.014,
+          "currency": "USD"
+        },
+        {
+          "start": "12:00",
+          "end": "14:00",
+          "in": 0.22,
+          "out": 0.66,
+          "cacheRead": 0.007,
+          "currency": "USD"
+        },
+        {
+          "start": "14:00",
+          "end": "18:00",
+          "in": 0.44,
+          "out": 1.32,
+          "cacheRead": 0.014,
+          "currency": "USD"
+        },
+        {
+          "start": "18:00",
+          "end": "24:00",
+          "in": 0.22,
+          "out": 0.66,
+          "cacheRead": 0.007,
+          "currency": "USD"
+        }
+      ],
+      "recharge": {
+        "type": "fixed",
+        "fixedMonthly": 20,
+        "currency": "USD"
+      },
+      "enabled": true
+    },
+    {
+      "id": "hyper",
+      "name": "Hyper",
+      "mode": "subscription",
+      "windows": [
+        {
+          "type": "day",
+          "limit": 12.5,
+          "currency": "USD"
+        },
+        {
+          "type": "month",
+          "limit": 375,
+          "currency": "USD"
+        }
+      ],
+      "prices": [
+        {
+          "start": "00:00",
+          "end": "24:00",
+          "in": 0.44,
+          "out": 1.32,
+          "cacheRead": 0.04,
+          "currency": "USD"
+        }
+      ],
+      "recharge": {
+        "type": "fixed",
+        "fixedMonthly": 20,
+        "currency": "USD"
+      }
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek 官方 API",
+      "mode": "paygo",
+      "windows": [],
+      "prices": [
+        {
+          "start": "00:00",
+          "end": "09:00",
+          "in": 0.22,
+          "out": 0.66,
+          "cacheRead": 0.007,
+          "currency": "USD"
+        },
+        {
+          "start": "09:00",
+          "end": "12:00",
+          "in": 0.44,
+          "out": 1.32,
+          "cacheRead": 0.014,
+          "currency": "USD"
+        },
+        {
+          "start": "12:00",
+          "end": "14:00",
+          "in": 0.22,
+          "out": 0.66,
+          "cacheRead": 0.007,
+          "currency": "USD"
+        },
+        {
+          "start": "14:00",
+          "end": "18:00",
+          "in": 0.44,
+          "out": 1.32,
+          "cacheRead": 0.014,
+          "currency": "USD"
+        },
+        {
+          "start": "18:00",
+          "end": "24:00",
+          "in": 0.22,
+          "out": 0.66,
+          "cacheRead": 0.007,
+          "currency": "USD"
+        }
+      ],
+      "recharge": {
+        "type": "multiplier",
+        "rate": 1,
+        "currency": "USD"
+      }
+    },
+    {
+      "id": "fastmodel",
+      "name": "fastmodel 全量",
+      "mode": "paygo",
+      "windows": [],
+      "prices": [
+        {
+          "start": "00:00",
+          "end": "24:00",
+          "in": 1.5,
+          "out": 4.5,
+          "cacheRead": 0.05,
+          "currency": "USD"
+        }
+      ],
+      "recharge": {
+        "type": "multiplier",
+        "rate": 0.25,
+        "currency": "CNY"
+      }
+    },
+    {
+      "id": "openrouter",
+      "name": "OpenRouter",
+      "mode": "paygo",
+      "windows": [],
+      "prices": [
+        {
+          "start": "00:00",
+          "end": "24:00",
+          "in": 0.035,
+          "out": 0.075,
+          "cacheRead": 0.008,
+          "currency": "USD"
+        }
+      ],
+      "recharge": {
+        "type": "multiplier",
+        "rate": 1.055,
+        "currency": "USD"
+      },
+      "enabled": true
+    },
+    {
+      "id": "ollama",
+      "name": "Ollama Cloud Pro",
+      "mode": "subscription",
+      "windows": [
+        {
+          "type": "month",
+          "limit": 0,
+          "currency": "USD"
+        }
+      ],
+      "prices": [],
+      "recharge": {
+        "type": "fixed",
+        "fixedMonthly": 20,
+        "currency": "USD"
+      },
+      "enabled": false
+    },
+    {
+      "id": "p_mt8d2ezucjum",
+      "name": "Hyper（实际价）",
+      "mode": "subscription",
+      "windows": [
+        {
+          "type": "day",
+          "limit": 12.5,
+          "currency": "USD"
+        },
+        {
+          "type": "month",
+          "limit": 375,
+          "currency": "USD"
+        }
+      ],
+      "prices": [
+        {
+          "start": "00:00",
+          "end": "24:00",
+          "in": 0.44,
+          "out": 1.32,
+          "cacheRead": 0.00364,
+          "currency": "USD"
+        }
+      ],
+      "recharge": {
+        "type": "fixed",
+        "fixedMonthly": 20,
+        "currency": "USD"
+      }
+    }
+  ],
+  "fxRates": {
+    "USD": 6.74,
+    "CNY": 1
+  }
+}

@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>dsv4-flash 订阅成本计算器</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1117; --card: #171a23; --card2: #1d2130; --border: #2a2f42;
+    --text: #e6e9f0; --dim: #8b93a7; --accent: #4f8cff; --green: #34d399;
+    --red: #f87171; --yellow: #fbbf24; --purple: #a78bfa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: "PingFang SC", "Microsoft YaHei", -apple-system, sans-serif;
+    padding: 24px; line-height: 1.5;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .subtitle { color: var(--dim); font-size: 13px; margin-bottom: 20px; }
+  h2 { font-size: 15px; margin-bottom: 12px; color: var(--accent); }
+  .grid { display: grid; gap: 16px; }
+  .grid-2 { grid-template-columns: 1fr 1fr; }
+  .grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .grid-4 { grid-template-columns: repeat(4, 1fr); }
+  @media (max-width: 900px) { .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h3 { font-size: 14px; margin-bottom: 10px; }
+  .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+  .field label { font-size: 12px; color: var(--dim); }
+  .field input, .field select {
+    background: var(--card2); border: 1px solid var(--border); color: var(--text);
+    border-radius: 8px; padding: 8px 10px; font-size: 14px; width: 100%;
+  }
+  .field input:focus { outline: 1px solid var(--accent); }
+  .row { display: flex; gap: 10px; align-items: flex-end; }
+  .row .field { flex: 1; margin-bottom: 0; }
+  button {
+    background: var(--accent); color: #fff; border: none; border-radius: 8px;
+    padding: 8px 14px; font-size: 13px; cursor: pointer; white-space: nowrap;
+  }
+  button:hover { filter: brightness(1.1); }
+  button.ghost { background: transparent; border: 1px solid var(--border); color: var(--dim); }
+  .hint { font-size: 11px; color: var(--dim); margin-top: 6px; }
+  .plan-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+  @media (max-width: 1100px) { .plan-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 600px) { .plan-grid { grid-template-columns: 1fr; } }
+  .plan {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+  }
+  .plan.best { border-color: var(--green); box-shadow: 0 0 0 1px var(--green), 0 4px 20px rgba(52,211,153,.08); }
+  .plan .pname { font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+  .plan .pmeta { font-size: 12px; color: var(--dim); line-height: 1.7; }
+  .plan .pmoney { font-size: 20px; font-weight: 700; margin: 8px 0 4px; }
+  .plan .pmoney .unit { font-size: 12px; color: var(--dim); font-weight: 400; }
+  .plan .pdetail { font-size: 12px; color: var(--dim); line-height: 1.6; }
+  .plan .pdetail b { color: var(--text); }
+  .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 20px; margin-left: 6px; }
+  .badge.best { background: rgba(52,211,153,.15); color: var(--green); }
+  .badge.warn { background: rgba(251,191,36,.15); color: var(--yellow); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { color: var(--dim); font-weight: 500; font-size: 12px; }
+  th:first-child, td:first-child { text-align: left; }
+  tr.bestrow td { background: rgba(52,211,153,.06); }
+  .muted { color: var(--dim); }
+  .ok { color: var(--green); } .err { color: var(--red); } .warn { color: var(--yellow); }
+  details { margin-top: 14px; }
+  summary { cursor: pointer; color: var(--dim); font-size: 13px; }
+  .algo { font-size: 13px; color: var(--dim); line-height: 1.8; margin-top: 10px; white-space: pre-wrap; }
+  .summary-box {
+    background: linear-gradient(135deg, rgba(52,211,153,.1), rgba(79,140,255,.08));
+    border: 1px solid rgba(52,211,153,.35); border-radius: 12px; padding: 16px 20px; margin-bottom: 20px;
+  }
+  .summary-box .big { font-size: 26px; font-weight: 700; color: var(--green); }
+  .summary-box .desc { font-size: 13px; color: var(--dim); margin-top: 4px; line-height: 1.7; }
+
+  /* ===== 每日组合图 ===== */
+  .chart-section { margin-top: 22px; }
+  .chart-toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+  .chart-toolbar label { font-size: 13px; color: var(--dim); }
+  .chart-toolbar select { background: var(--card2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 6px 10px; font-size: 13px; min-width: 260px; }
+  .chart-box { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; width: 100%; }
+  #dailyChart { width: 100%; height: 520px; }
+  #hourlyChart { width: 100%; height: 440px; }
+  .chart-note { font-size: 11px; color: var(--dim); margin-top: 6px; }
+
+  /* ===== 管理订阅弹窗 ===== */
+  .modal-mask { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 1000; overflow-y: auto; }
+  .modal { background: var(--card); border: 1px solid var(--border); border-radius: 12px; max-width: 960px; margin: 40px auto; padding: 20px; }
+  .modal h3 { margin-bottom: 12px; }
+  .modal table { width: 100%; font-size: 12px; }
+  .modal .form-section { border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+  .modal .row { margin-bottom: 8px; }
+  .modal .field input, .modal .field select { font-size: 12px; padding: 5px 8px; }
+  .modal-btns { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>dsv4-flash 订阅成本计算器</h1>
+  <div class="subtitle">基于 sub2api 过去 30 天实际用量（含峰谷分布），对比 4 种订阅 + fastmodel 补位 + 2 种按量基准，给出最优组合 · 全部以人民币计价</div>
+
+  <!-- 摘要 -->
+  <div class="summary-box" id="summaryBox">
+    <div class="big" id="summaryBig">—</div>
+    <div class="desc" id="summaryDesc"></div>
+  </div>
+
+  <!-- 输入区 -->
+  <div class="grid grid-2" style="margin-bottom:16px">
+    <div class="card">
+      <h3>① 用量输入（过去 30 天 dsv4-flash）</h3>
+      <div class="field">
+        <label>数据模式</label>
+        <select id="dataMode">
+          <option value="hourly" selected>小时级数据（精确，推荐）</option>
+          <option value="manual">手动填总量 + 峰谷占比</option>
+        </select>
+      </div>
+      <div id="manualInput">
+        <div class="row">
+          <div class="field"><label>Input tokens</label><input type="number" id="inp" value="234100000"></div>
+          <div class="field"><label>Output tokens</label><input type="number" id="out" value="31800000"></div>
+          <div class="field"><label>Cache read tokens</label><input type="number" id="cache" value="9903000000"></div>
+        </div>
+        <div class="hint">手动模式默认填入本次分析实测值（账号汇总与全局接口交叉验证一致）。</div>
+      </div>
+      <div id="hourlyInput" style="display:none">
+        <div class="field">
+          <label>sub2api 连接配置（保存于本机后端 config.json，不会暴露给浏览器）</label>
+          <div class="row">
+            <div class="field"><label>Base URL</label><input id="baseUrl" placeholder="https://your-sub2api-host" value=""></div>
+            <div class="field"><label>Admin Key (x-api-key)</label><input id="adminKey" placeholder="admin-..." type="password"></div>
+            <button onclick="saveConfig()">保存配置</button>
+          </div>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <div class="field"><label>拉取天数</label>
+            <select id="fetchDays">
+              <option value="7">7 天</option>
+              <option value="30" selected>30 天</option>
+              <option value="60">60 天</option>
+              <option value="90">90 天</option>
+            </select>
+          </div>
+          <button onclick="fetchFromAPI()">从 sub2api 拉取小时数据</button>
+        </div>
+        <div class="hint" id="fetchMsg"></div>
+        <div class="hint">后端代理拉取（无跨域问题）。也可手动粘贴 JSON：<textarea id="hourlyJson" rows="3" style="width:100%;font-family:monospace;font-size:11px;margin-top:4px" placeholder='[{"date":"2026-07-26 14:00","input_tokens":836474,...}]'></textarea>
+        <button onclick="parseHourlyData()" style="margin-top:4px">解析粘贴数据</button></div>
+      </div>
+      <div class="hint" style="margin-top:8px" id="connState"></div>
+    </div>
+
+    <div class="card">
+      <h3>② 峰谷分布（三种 token 各自的 peak 占比 %）</h3>
+      <div class="row">
+        <div class="field"><label>Input peak %</label><input type="number" id="pin" value="44.7" step="0.1"></div>
+        <div class="field"><label>Output peak %</label><input type="number" id="pout" value="40.5" step="0.1"></div>
+        <div class="field"><label>Cache peak %</label><input type="number" id="pcache" value="37.8" step="0.1"></div>
+      </div>
+      <div class="hint" id="peakHint">默认 = 本次从 sub2api 小时级趋势实测值。peak 时段 = 国内工作日 9-12、14-18 点。小时级模式下此参数自动由数据计算，忽略手动值。</div>
+    </div>
+  </div>
+
+  <!-- 订阅管理 + 全局参数 -->
+  <div class="grid grid-2" style="margin-bottom:20px">
+    <div class="card">
+      <h3>③ 订阅管理</h3>
+      <div class="hint" style="margin-bottom:10px">订阅数据存储于后端 providers.json，可增删改；价格区间禁止重叠，需拼满 00:00~24:00。</div>
+      <button onclick="openProviderModal()">⚙️ 管理订阅（${providers.length} 个）</button>
+    </div>
+    <div class="card">
+      <h3>④ 全局汇率表（CNY per 1 单位外币）</h3>
+      <div id="fxRatesBox" style="display:flex;gap:10px;flex-wrap:wrap"></div>
+      <div class="hint">修改后自动保存到后端；所有订阅成本最终折算为人民币。</div>
+    </div>
+  </div>
+
+  <!-- 结果 -->
+  <h2>计算结果（每月 · 人民币）</h2>
+  <div class="chart-section" id="chartSection" style="display:none">
+    <h2 style="margin-bottom:10px">📊 30 天每日用量与费用总览</h2>
+    <div class="chart-toolbar">
+      <label for="planSelect">费用曲线（可多选订阅）：</label>
+      <select id="planSelect" multiple size="8">
+      </select>
+      <span class="hint">Ctrl/⌘ + 点击多选 · 用量柱状图固定显示（缓存/输入/输出）</span>
+    </div>
+    <div class="chart-box">
+      <div id="dailyChart"></div>
+    </div>
+    <div class="chart-note">左轴 = 每日用量（M tokens，分层柱状：下缓存 / 中输入 / 上输出）· 柱顶百分比 = 当日缓存命中率（cache/(cache+input)）· 右轴 = 每日费用（USD，按各订阅计价规则，含峰谷判定）。</div>
+
+    <h2 style="margin-top:20px;margin-bottom:10px">📊 某日 24 小时用量与费用详情</h2>
+    <div class="chart-toolbar">
+      <label for="daySelect">选择日期（默认展示最早一天）：</label>
+      <select id="daySelect"></select>
+      <span class="hint">点击上方月度图柱子可快速切换日期 · 费用曲线与月度图共用多选</span>
+    </div>
+    <div class="chart-box">
+      <div id="hourlyChart"></div>
+    </div>
+    <div class="chart-note">左轴 = 每小时用量（M tokens，分层柱状：下缓存 / 中输入 / 上输出）· 柱顶百分比 = 该小时缓存命中率（cache/(cache+input)）· 右轴 = 每小时费用（USD）· 缺失小时按 0 计。</div>
+  </div>
+
+  <div class="card" style="margin-top:4px">
+    <h3>方案明细与最优组合（含订阅混用）</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>方案</th><th>类型</th><th>组合明细</th><th>订阅(CNY)</th><th>补位(CNY)</th><th>总成本(CNY)</th><th>等值(USD)</th>
+        </tr>
+      </thead>
+      <tbody id="resultBody"></tbody>
+    </table>
+    <div class="hint" style="margin-top:8px">最优 = 订阅混用组合（各订阅按自身价计量各自窗口额度，逐小时模拟，全部触顶小时按 fastmodel 补位），与按量基准（DeepSeek 官方 / fastmodel 全量 / OpenRouter）比较取最小。⭐ 行为全局最优。</div>
+  </div>
+
+  <div class="card" style="margin-top:4px;display:none" id="dailyDetail">
+    <h3>每日用量明细（Hyper 日额度严格核算，$12.5/天）</h3>
+    <div class="hint" id="dailySummary" style="margin-bottom:8px"></div>
+    <div style="max-height:320px;overflow-y:auto">
+      <table>
+        <thead><tr><th>日期</th><th>Input</th><th>Output</th><th>Cache</th><th>Hyper价消耗</th><th>日额度 $12.5</th></tr></thead>
+        <tbody id="dailyRows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <details>
+    <summary>查看完整算法说明</summary>
+    <div class="algo">
+1. 对每个订阅方案 i，按各自模型价计算 30 天消耗（USD）：
+   C_i = Σ_token [ token×(1-P) × off价_i + token×P × peak价_i ]
+   · Opencode Go / GOAT / Pro：off 0.22/0.66/0.007，peak 0.44/1.32/0.014（$/1M）
+   · Hyper：0.44/1.32/cache价（实际 0.00364 或宣传 0.044），无峰谷区分
+   （P = 各 token 实测 peak 占比：in 44.7% / out 40.5% / cache 37.8%）
+
+2. 账号数上限：N_i = ceil(C_i / Q_i)，Q = 每账号额度
+   （Opencode $30 / GOAT $60 / Pro $80 / Hyper $375）
+
+3. 遍历 n = 1..N_i 个账号：
+   缺口 USD = C_i − n×Q_i（≤0 则纯订阅）
+   缺口 token 比例 r = 缺口 / C_i
+   补位消耗 USD = Σ_token [ token×r × fastmodel标价 ]（标价 1.5/4.5/0.05，不区分峰谷）
+   补位充值 CNY = 补位消耗 USD ÷ 充值倍率（默认 4）
+   订阅成本 CNY = n × 订阅价USD × 汇率（默认 6.74）
+   总成本 CNY = 订阅 CNY + 补位 CNY
+   取总成本最小的 n 为该方案最优组合
+
+4. 全局最优 = 全部方案中最小的总成本（含两个按量基准）
+   纯 fastmodel：消耗 USD = 全部token×标价，充值 CNY = 消耗 ÷ 倍率
+   DeepSeek 官方：消耗 USD = 官方价（含峰谷）× 用量，成本 CNY = 消耗 × 汇率
+    </div>
+  </details>
+</div>
+
+
+<!-- 管理订阅弹窗 -->
+<div class="modal-mask" id="providerModal" onclick="if(event.target===this)closeProviderModal()">
+  <div class="modal">
+    <h3>管理订阅（Providers）</h3>
+    <button onclick="newProvider()">＋ 新增订阅</button>
+    <button class="ghost" onclick="resetProviders()">恢复默认</button>
+    <button class="ghost" style="float:right" onclick="closeProviderModal()">关闭</button>
+    <table style="margin-top:12px">
+      <thead><tr><th>名称</th><th>模式</th><th>窗口</th><th>价格区间</th><th>充值</th><th>状态</th><th>操作</th></tr></thead>
+      <tbody id="providerList"></tbody>
+    </table>
+    <div id="providerForm" style="display:none;margin-top:16px">
+      <h3 id="providerFormTitle">新增订阅</h3>
+      <div class="form-section">
+        <div class="row">
+          <div class="field"><label>名称</label><input id="pfName" placeholder="订阅名称" style="width:200px"></div>
+          <div class="field"><label>模式</label>
+            <select id="pfMode" onchange="renderModeFields()">
+              <option value="subscription">额度订阅（subscription）</option>
+              <option value="paygo">按量计费（paygo）</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="form-section" id="pfWindowsWrap">
+        <label>限额窗口（月窗口必填，额度 0 表示不启用该窗口）</label>
+        <div id="pfWindows"></div>
+        <button class="ghost" onclick="addWindowRow()">＋ 添加窗口</button>
+      </div>
+      <div class="form-section">
+        <label>模型价格区间（per 1M tokens；禁止重叠，需拼满 00:00~24:00）</label>
+        <div id="pfPrices"></div>
+        <button class="ghost" onclick="addPriceRow()">＋ 添加价格区间</button>
+      </div>
+      <div class="form-section">
+        <label>充值机制</label>
+        <div class="row">
+          <div class="field"><label>类型</label>
+            <select id="pfRecharge" onchange="renderRechargeFields()">
+              <option value="fixed">固定费用（每月）</option>
+              <option value="multiplier">倍率（消耗USD × rate）</option>
+            </select>
+          </div>
+          <div class="field" id="pfFixedWrap"><label>每月固定费</label><input id="pfFixed" type="number" step="0.01" value="10" style="width:100px"></div>
+          <div class="field" id="pfMultiWrap" style="display:none"><label>rate（1 USD 消耗 = rate 充值币）</label><input id="pfRate" type="number" step="0.0001" value="0.25" style="width:100px"></div>
+          <div class="field"><label>充值币种</label><input id="pfRcCurrency" value="USD" style="width:60px"></div>
+        </div>
+      </div>
+      <div class="modal-btns">
+        <button class="ghost" onclick="$('providerForm').style.display='none'">取消</button>
+        <button onclick="saveProviderForm()">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== 默认小时级数据（2026-07-26 ~ 2026-08-25，从 sub2api 实测拉取）=====
+const DEFAULT_HOURLY = [{"date":"2026-07-26 14:00","input_tokens":836474,"output_tokens":39800,"cache_read_tokens":50335872},{"date":"2026-07-26 15:00","input_tokens":449177,"output_tokens":183128,"cache_read_tokens":35684992},{"date":"2026-07-26 16:00","input_tokens":70799,"output_tokens":58033,"cache_read_tokens":22272512},{"date":"2026-07-26 17:00","input_tokens":90286,"output_tokens":57008,"cache_read_tokens":28941568},{"date":"2026-07-26 18:00","input_tokens":49315,"output_tokens":44890,"cache_read_tokens":10857984},{"date":"2026-07-26 19:00","input_tokens":19123,"output_tokens":9137,"cache_read_tokens":4298112},{"date":"2026-07-26 21:00","input_tokens":24908,"output_tokens":30585,"cache_read_tokens":22718464},{"date":"2026-07-26 22:00","input_tokens":25572,"output_tokens":20257,"cache_read_tokens":10642304},{"date":"2026-07-26 23:00","input_tokens":94338,"output_tokens":40871,"cache_read_tokens":28273792},{"date":"2026-07-27 00:00","input_tokens":124666,"output_tokens":11913,"cache_read_tokens":966016},{"date":"2026-07-27 10:00","input_tokens":1297148,"output_tokens":141492,"cache_read_tokens":29160704},{"date":"2026-07-27 11:00","input_tokens":215262,"output_tokens":108949,"cache_read_tokens":26208000},{"date":"2026-07-27 13:00","input_tokens":65482,"output_tokens":30078,"cache_read_tokens":34476032},{"date":"2026-07-27 14:00","input_tokens":251220,"output_tokens":108738,"cache_read_tokens":68153856},{"date":"2026-07-27 15:00","input_tokens":374802,"output_tokens":162930,"cache_read_tokens":34715520},{"date":"2026-07-27 16:00","input_tokens":836924,"output_tokens":110663,"cache_read_tokens":51406976},{"date":"2026-07-27 17:00","input_tokens":111322,"output_tokens":61112,"cache_read_tokens":63643392},{"date":"2026-07-27 18:00","input_tokens":166183,"output_tokens":100291,"cache_read_tokens":39896192},{"date":"2026-07-27 19:00","input_tokens":473684,"output_tokens":91768,"cache_read_tokens":46552064},{"date":"2026-07-27 20:00","input_tokens":201833,"output_tokens":76120,"cache_read_tokens":17009024},{"date":"2026-07-27 21:00","input_tokens":107480,"output_tokens":20178,"cache_read_tokens":4158080},{"date":"2026-07-27 22:00","input_tokens":780385,"output_tokens":50464,"cache_read_tokens":19160576},{"date":"2026-07-27 23:00","input_tokens":31974,"output_tokens":31251,"cache_read_tokens":44354048},{"date":"2026-07-28 06:00","input_tokens":539651,"output_tokens":2067,"cache_read_tokens":555520},{"date":"2026-07-28 07:00","input_tokens":4116,"output_tokens":4532,"cache_read_tokens":12166400},{"date":"2026-07-28 09:00","input_tokens":326257,"output_tokens":13879,"cache_read_tokens":2454528},{"date":"2026-07-28 10:00","input_tokens":851475,"output_tokens":153514,"cache_read_tokens":45783552},{"date":"2026-07-28 11:00","input_tokens":280062,"output_tokens":76820,"cache_read_tokens":16340608},{"date":"2026-07-28 12:00","input_tokens":153414,"output_tokens":83117,"cache_read_tokens":30772608},{"date":"2026-07-28 13:00","input_tokens":79944,"output_tokens":54393,"cache_read_tokens":28180480},{"date":"2026-07-28 14:00","input_tokens":63773,"output_tokens":50339,"cache_read_tokens":37245056},{"date":"2026-07-28 15:00","input_tokens":80046,"output_tokens":60339,"cache_read_tokens":38446080},{"date":"2026-07-28 16:00","input_tokens":554632,"output_tokens":95800,"cache_read_tokens":18134016},{"date":"2026-07-28 17:00","input_tokens":73097,"output_tokens":93884,"cache_read_tokens":26356480},{"date":"2026-07-28 18:00","input_tokens":30870,"output_tokens":37807,"cache_read_tokens":25229824},{"date":"2026-07-28 19:00","input_tokens":36448,"output_tokens":26999,"cache_read_tokens":21846400},{"date":"2026-07-28 20:00","input_tokens":174678,"output_tokens":62749,"cache_read_tokens":51504000},{"date":"2026-07-28 22:00","input_tokens":148885,"output_tokens":45487,"cache_read_tokens":52872576},{"date":"2026-07-28 23:00","input_tokens":72569,"output_tokens":25281,"cache_read_tokens":24867712},{"date":"2026-07-29 09:00","input_tokens":272572,"output_tokens":28302,"cache_read_tokens":2411264},{"date":"2026-07-29 10:00","input_tokens":1032883,"output_tokens":85246,"cache_read_tokens":28078976},{"date":"2026-07-29 11:00","input_tokens":59445,"output_tokens":49348,"cache_read_tokens":12896896},{"date":"2026-07-29 13:00","input_tokens":290874,"output_tokens":40242,"cache_read_tokens":12798464},{"date":"2026-07-29 14:00","input_tokens":495756,"output_tokens":62204,"cache_read_tokens":5938048},{"date":"2026-07-29 15:00","input_tokens":578308,"output_tokens":101584,"cache_read_tokens":16417152},{"date":"2026-07-29 16:00","input_tokens":214498,"output_tokens":46599,"cache_read_tokens":10585728},{"date":"2026-07-29 17:00","input_tokens":294506,"output_tokens":36563,"cache_read_tokens":4530176},{"date":"2026-07-29 18:00","input_tokens":746303,"output_tokens":118690,"cache_read_tokens":10540800},{"date":"2026-07-29 19:00","input_tokens":65825,"output_tokens":58130,"cache_read_tokens":21095808},{"date":"2026-07-29 20:00","input_tokens":290630,"output_tokens":91311,"cache_read_tokens":32675328},{"date":"2026-07-29 21:00","input_tokens":11632,"output_tokens":11036,"cache_read_tokens":4332288},{"date":"2026-07-29 22:00","input_tokens":527684,"output_tokens":23640,"cache_read_tokens":11236096},{"date":"2026-07-29 23:00","input_tokens":1089220,"output_tokens":16498,"cache_read_tokens":11746816},{"date":"2026-07-30 09:00","input_tokens":492147,"output_tokens":290,"cache_read_tokens":0},{"date":"2026-07-30 10:00","input_tokens":2817491,"output_tokens":7628,"cache_read_tokens":2443520},{"date":"2026-07-30 11:00","input_tokens":5413359,"output_tokens":36276,"cache_read_tokens":1044224},{"date":"2026-07-30 12:00","input_tokens":9738282,"output_tokens":39387,"cache_read_tokens":12579200},{"date":"2026-07-30 14:00","input_tokens":38948,"output_tokens":788,"cache_read_tokens":353536},{"date":"2026-07-30 15:00","input_tokens":327857,"output_tokens":46244,"cache_read_tokens":12151296},{"date":"2026-07-30 16:00","input_tokens":779888,"output_tokens":36160,"cache_read_tokens":29669632},{"date":"2026-07-30 17:00","input_tokens":239961,"output_tokens":52213,"cache_read_tokens":22897408},{"date":"2026-07-30 18:00","input_tokens":174,"output_tokens":184,"cache_read_tokens":562560},{"date":"2026-07-30 19:00","input_tokens":259528,"output_tokens":54303,"cache_read_tokens":25096832},{"date":"2026-07-30 20:00","input_tokens":117344,"output_tokens":40216,"cache_read_tokens":22178176},{"date":"2026-07-30 21:00","input_tokens":1713,"output_tokens":2911,"cache_read_tokens":3307008},{"date":"2026-07-30 22:00","input_tokens":11183,"output_tokens":12862,"cache_read_tokens":8934272},{"date":"2026-07-30 23:00","input_tokens":2048,"output_tokens":6773,"cache_read_tokens":9736960},{"date":"2026-07-31 09:00","input_tokens":89464,"output_tokens":14586,"cache_read_tokens":475136},{"date":"2026-07-31 10:00","input_tokens":424879,"output_tokens":70420,"cache_read_tokens":6874624},{"date":"2026-07-31 11:00","input_tokens":328234,"output_tokens":120995,"cache_read_tokens":12624384},{"date":"2026-07-31 12:00","input_tokens":60299,"output_tokens":42732,"cache_read_tokens":16401920},{"date":"2026-07-31 13:00","input_tokens":134624,"output_tokens":40827,"cache_read_tokens":4336128},{"date":"2026-07-31 14:00","input_tokens":985167,"output_tokens":131352,"cache_read_tokens":10161152},{"date":"2026-07-31 15:00","input_tokens":472745,"output_tokens":133775,"cache_read_tokens":15928832},{"date":"2026-07-31 16:00","input_tokens":62991,"output_tokens":57779,"cache_read_tokens":11977088},{"date":"2026-07-31 17:00","input_tokens":754610,"output_tokens":83035,"cache_read_tokens":13144960},{"date":"2026-07-31 18:00","input_tokens":127271,"output_tokens":72917,"cache_read_tokens":9296256},{"date":"2026-07-31 19:00","input_tokens":50409,"output_tokens":45621,"cache_read_tokens":24795392},{"date":"2026-07-31 20:00","input_tokens":80636,"output_tokens":56527,"cache_read_tokens":19876864},{"date":"2026-07-31 21:00","input_tokens":158685,"output_tokens":65945,"cache_read_tokens":23944960},{"date":"2026-07-31 22:00","input_tokens":340480,"output_tokens":153626,"cache_read_tokens":30377344},{"date":"2026-07-31 23:00","input_tokens":821436,"output_tokens":166178,"cache_read_tokens":48020480},{"date":"2026-08-01 00:00","input_tokens":1460078,"output_tokens":132426,"cache_read_tokens":33222784},{"date":"2026-08-01 01:00","input_tokens":29979,"output_tokens":28957,"cache_read_tokens":41522304},{"date":"2026-08-01 02:00","input_tokens":2377,"output_tokens":1723,"cache_read_tokens":3953920},{"date":"2026-08-01 10:00","input_tokens":1138555,"output_tokens":68673,"cache_read_tokens":7198976},{"date":"2026-08-01 11:00","input_tokens":4748,"output_tokens":23363,"cache_read_tokens":3267840},{"date":"2026-08-01 12:00","input_tokens":1580711,"output_tokens":69878,"cache_read_tokens":23109120},{"date":"2026-08-01 13:00","input_tokens":197470,"output_tokens":74340,"cache_read_tokens":21199744},{"date":"2026-08-01 14:00","input_tokens":297267,"output_tokens":56821,"cache_read_tokens":9708288},{"date":"2026-08-01 15:00","input_tokens":126870,"output_tokens":111152,"cache_read_tokens":18809856},{"date":"2026-08-01 16:00","input_tokens":71881,"output_tokens":36425,"cache_read_tokens":13372032},{"date":"2026-08-01 18:00","input_tokens":8620,"output_tokens":4615,"cache_read_tokens":2865920},{"date":"2026-08-01 19:00","input_tokens":5578,"output_tokens":8470,"cache_read_tokens":4798336},{"date":"2026-08-01 20:00","input_tokens":621740,"output_tokens":28411,"cache_read_tokens":4956032},{"date":"2026-08-01 21:00","input_tokens":539008,"output_tokens":91312,"cache_read_tokens":17378304},{"date":"2026-08-01 22:00","input_tokens":175466,"output_tokens":91449,"cache_read_tokens":18084736},{"date":"2026-08-01 23:00","input_tokens":52960,"output_tokens":53946,"cache_read_tokens":17090944},{"date":"2026-08-02 00:00","input_tokens":282058,"output_tokens":29882,"cache_read_tokens":4124288},{"date":"2026-08-02 01:00","input_tokens":249854,"output_tokens":65895,"cache_read_tokens":4346368},{"date":"2026-08-02 13:00","input_tokens":1012428,"output_tokens":141813,"cache_read_tokens":18758912},{"date":"2026-08-02 14:00","input_tokens":1279248,"output_tokens":209561,"cache_read_tokens":36871040},{"date":"2026-08-02 15:00","input_tokens":710759,"output_tokens":154874,"cache_read_tokens":41638784},{"date":"2026-08-02 16:00","input_tokens":73289,"output_tokens":51931,"cache_read_tokens":10989056},{"date":"2026-08-02 17:00","input_tokens":284513,"output_tokens":41140,"cache_read_tokens":14767872},{"date":"2026-08-02 18:00","input_tokens":837777,"output_tokens":141955,"cache_read_tokens":21774208},{"date":"2026-08-02 19:00","input_tokens":539892,"output_tokens":159220,"cache_read_tokens":36663808},{"date":"2026-08-02 20:00","input_tokens":789530,"output_tokens":190031,"cache_read_tokens":26285952},{"date":"2026-08-02 21:00","input_tokens":555011,"output_tokens":149195,"cache_read_tokens":22450816},{"date":"2026-08-02 22:00","input_tokens":604359,"output_tokens":144901,"cache_read_tokens":21664384},{"date":"2026-08-02 23:00","input_tokens":287743,"output_tokens":146107,"cache_read_tokens":24239104},{"date":"2026-08-03 00:00","input_tokens":1149522,"output_tokens":61152,"cache_read_tokens":36279808},{"date":"2026-08-03 01:00","input_tokens":190142,"output_tokens":119225,"cache_read_tokens":26017280},{"date":"2026-08-03 02:00","input_tokens":156680,"output_tokens":77069,"cache_read_tokens":28741120},{"date":"2026-08-03 03:00","input_tokens":286572,"output_tokens":96300,"cache_read_tokens":12906752},{"date":"2026-08-03 04:00","input_tokens":63244,"output_tokens":11146,"cache_read_tokens":4469504},{"date":"2026-08-03 09:00","input_tokens":15060,"output_tokens":10224,"cache_read_tokens":6595712},{"date":"2026-08-03 10:00","input_tokens":1252683,"output_tokens":69665,"cache_read_tokens":33881088},{"date":"2026-08-03 11:00","input_tokens":1077148,"output_tokens":119101,"cache_read_tokens":29526016},{"date":"2026-08-03 12:00","input_tokens":201172,"output_tokens":85783,"cache_read_tokens":26858240},{"date":"2026-08-03 13:00","input_tokens":139816,"output_tokens":69055,"cache_read_tokens":24685824},{"date":"2026-08-03 14:00","input_tokens":437131,"output_tokens":112790,"cache_read_tokens":19903232},{"date":"2026-08-03 15:00","input_tokens":202350,"output_tokens":98286,"cache_read_tokens":17787136},{"date":"2026-08-03 16:00","input_tokens":994931,"output_tokens":103058,"cache_read_tokens":29448960},{"date":"2026-08-03 17:00","input_tokens":119583,"output_tokens":69607,"cache_read_tokens":53104384},{"date":"2026-08-03 18:00","input_tokens":59498,"output_tokens":57814,"cache_read_tokens":31042432},{"date":"2026-08-03 19:00","input_tokens":2263,"output_tokens":6437,"cache_read_tokens":7479040},{"date":"2026-08-03 20:00","input_tokens":627906,"output_tokens":57673,"cache_read_tokens":15752960},{"date":"2026-08-03 21:00","input_tokens":166381,"output_tokens":102310,"cache_read_tokens":8206848},{"date":"2026-08-03 22:00","input_tokens":241857,"output_tokens":101618,"cache_read_tokens":9070592},{"date":"2026-08-03 23:00","input_tokens":112409,"output_tokens":78127,"cache_read_tokens":18994048},{"date":"2026-08-04 00:00","input_tokens":592132,"output_tokens":43198,"cache_read_tokens":17353600},{"date":"2026-08-04 10:00","input_tokens":664313,"output_tokens":54916,"cache_read_tokens":29613184},{"date":"2026-08-04 11:00","input_tokens":71097,"output_tokens":27406,"cache_read_tokens":22862848},{"date":"2026-08-04 12:00","input_tokens":80543,"output_tokens":78988,"cache_read_tokens":31552512},{"date":"2026-08-04 13:00","input_tokens":264885,"output_tokens":104678,"cache_read_tokens":20313984},{"date":"2026-08-04 14:00","input_tokens":721963,"output_tokens":36166,"cache_read_tokens":25276288},{"date":"2026-08-04 15:00","input_tokens":2093620,"output_tokens":48308,"cache_read_tokens":31804032},{"date":"2026-08-04 16:00","input_tokens":29379,"output_tokens":51367,"cache_read_tokens":34225408},{"date":"2026-08-04 17:00","input_tokens":904370,"output_tokens":110523,"cache_read_tokens":23748992},{"date":"2026-08-04 18:00","input_tokens":323117,"output_tokens":77346,"cache_read_tokens":15182208},{"date":"2026-08-04 19:00","input_tokens":208275,"output_tokens":42397,"cache_read_tokens":4331648},{"date":"2026-08-04 20:00","input_tokens":4651,"output_tokens":4647,"cache_read_tokens":2689536},{"date":"2026-08-04 21:00","input_tokens":0,"output_tokens":0,"cache_read_tokens":0},{"date":"2026-08-04 22:00","input_tokens":2522052,"output_tokens":55814,"cache_read_tokens":31246208},{"date":"2026-08-04 23:00","input_tokens":146053,"output_tokens":61433,"cache_read_tokens":30000512},{"date":"2026-08-05 00:00","input_tokens":955945,"output_tokens":18902,"cache_read_tokens":1924096},{"date":"2026-08-05 09:00","input_tokens":650264,"output_tokens":3934,"cache_read_tokens":5543680},{"date":"2026-08-05 10:00","input_tokens":143364,"output_tokens":49817,"cache_read_tokens":11067392},{"date":"2026-08-05 11:00","input_tokens":445578,"output_tokens":84788,"cache_read_tokens":15472256},{"date":"2026-08-05 12:00","input_tokens":336422,"output_tokens":79260,"cache_read_tokens":3274880},{"date":"2026-08-05 13:00","input_tokens":27236,"output_tokens":19630,"cache_read_tokens":3703680},{"date":"2026-08-05 14:00","input_tokens":121750,"output_tokens":83119,"cache_read_tokens":30874752},{"date":"2026-08-05 15:00","input_tokens":53417,"output_tokens":46957,"cache_read_tokens":34435840},{"date":"2026-08-05 16:00","input_tokens":43426,"output_tokens":34385,"cache_read_tokens":18937472},{"date":"2026-08-05 17:00","input_tokens":55473,"output_tokens":50240,"cache_read_tokens":37943296},{"date":"2026-08-05 18:00","input_tokens":44258,"output_tokens":31668,"cache_read_tokens":17166848},{"date":"2026-08-05 19:00","input_tokens":98836,"output_tokens":43034,"cache_read_tokens":26892672},{"date":"2026-08-05 20:00","input_tokens":41154,"output_tokens":47048,"cache_read_tokens":31413120},{"date":"2026-08-05 21:00","input_tokens":50218,"output_tokens":23223,"cache_read_tokens":12134912},{"date":"2026-08-05 22:00","input_tokens":13529,"output_tokens":18930,"cache_read_tokens":13624192},{"date":"2026-08-05 23:00","input_tokens":172667,"output_tokens":55999,"cache_read_tokens":37838848},{"date":"2026-08-06 00:00","input_tokens":714699,"output_tokens":14975,"cache_read_tokens":33977344},{"date":"2026-08-06 01:00","input_tokens":4450,"output_tokens":3631,"cache_read_tokens":10101888},{"date":"2026-08-06 08:00","input_tokens":330,"output_tokens":2646,"cache_read_tokens":881792},{"date":"2026-08-06 09:00","input_tokens":1035571,"output_tokens":56873,"cache_read_tokens":21299840},{"date":"2026-08-06 10:00","input_tokens":890574,"output_tokens":97537,"cache_read_tokens":7811328},{"date":"2026-08-06 11:00","input_tokens":4352872,"output_tokens":142050,"cache_read_tokens":13234688},{"date":"2026-08-06 12:00","input_tokens":147579,"output_tokens":118275,"cache_read_tokens":24622720},{"date":"2026-08-06 13:00","input_tokens":29101,"output_tokens":56993,"cache_read_tokens":9895040},{"date":"2026-08-06 14:00","input_tokens":747248,"output_tokens":405911,"cache_read_tokens":59173376},{"date":"2026-08-06 15:00","input_tokens":530404,"output_tokens":242519,"cache_read_tokens":53417984},{"date":"2026-08-06 16:00","input_tokens":612797,"output_tokens":350972,"cache_read_tokens":40610176},{"date":"2026-08-06 17:00","input_tokens":252788,"output_tokens":235749,"cache_read_tokens":64269184},{"date":"2026-08-06 18:00","input_tokens":614950,"output_tokens":256779,"cache_read_tokens":32898176},{"date":"2026-08-06 19:00","input_tokens":303678,"output_tokens":153167,"cache_read_tokens":51186944},{"date":"2026-08-06 20:00","input_tokens":9795,"output_tokens":9309,"cache_read_tokens":2952448},{"date":"2026-08-06 21:00","input_tokens":23206,"output_tokens":29760,"cache_read_tokens":25886976},{"date":"2026-08-06 22:00","input_tokens":328227,"output_tokens":38758,"cache_read_tokens":30118400},{"date":"2026-08-06 23:00","input_tokens":60573,"output_tokens":46455,"cache_read_tokens":55360512},{"date":"2026-08-07 00:00","input_tokens":606535,"output_tokens":13992,"cache_read_tokens":34011904},{"date":"2026-08-07 08:00","input_tokens":337527,"output_tokens":2515,"cache_read_tokens":2297856},{"date":"2026-08-07 09:00","input_tokens":218359,"output_tokens":4399,"cache_read_tokens":7020544},{"date":"2026-08-07 10:00","input_tokens":38184,"output_tokens":16563,"cache_read_tokens":9736192},{"date":"2026-08-07 11:00","input_tokens":17286,"output_tokens":18501,"cache_read_tokens":27097216},{"date":"2026-08-07 12:00","input_tokens":25713,"output_tokens":17465,"cache_read_tokens":24354432},{"date":"2026-08-07 13:00","input_tokens":440573,"output_tokens":24922,"cache_read_tokens":8665216},{"date":"2026-08-07 14:00","input_tokens":279890,"output_tokens":43227,"cache_read_tokens":3484544},{"date":"2026-08-07 15:00","input_tokens":98143,"output_tokens":58998,"cache_read_tokens":8397824},{"date":"2026-08-07 16:00","input_tokens":46077,"output_tokens":29729,"cache_read_tokens":11667840},{"date":"2026-08-07 17:00","input_tokens":83029,"output_tokens":34869,"cache_read_tokens":10124416},{"date":"2026-08-07 18:00","input_tokens":328614,"output_tokens":68562,"cache_read_tokens":4022144},{"date":"2026-08-07 19:00","input_tokens":101662,"output_tokens":28040,"cache_read_tokens":2187776},{"date":"2026-08-07 21:00","input_tokens":46814,"output_tokens":56669,"cache_read_tokens":13263232},{"date":"2026-08-07 22:00","input_tokens":291404,"output_tokens":71358,"cache_read_tokens":18098944},{"date":"2026-08-07 23:00","input_tokens":261331,"output_tokens":88712,"cache_read_tokens":15483392},{"date":"2026-08-08 00:00","input_tokens":569835,"output_tokens":37136,"cache_read_tokens":21187328},{"date":"2026-08-08 01:00","input_tokens":34863,"output_tokens":31569,"cache_read_tokens":27603328},{"date":"2026-08-08 02:00","input_tokens":9869,"output_tokens":11510,"cache_read_tokens":21744896},{"date":"2026-08-08 03:00","input_tokens":5016,"output_tokens":2500,"cache_read_tokens":8564480},{"date":"2026-08-08 04:00","input_tokens":16795,"output_tokens":17377,"cache_read_tokens":23077376},{"date":"2026-08-08 05:00","input_tokens":15419,"output_tokens":10316,"cache_read_tokens":20984448},{"date":"2026-08-08 06:00","input_tokens":5438,"output_tokens":599,"cache_read_tokens":10687488},{"date":"2026-08-08 07:00","input_tokens":7611,"output_tokens":2425,"cache_read_tokens":15248384},{"date":"2026-08-08 08:00","input_tokens":490796,"output_tokens":125105,"cache_read_tokens":14400640},{"date":"2026-08-08 09:00","input_tokens":7513,"output_tokens":9614,"cache_read_tokens":13133440},{"date":"2026-08-08 10:00","input_tokens":534,"output_tokens":904,"cache_read_tokens":1331584},{"date":"2026-08-08 12:00","input_tokens":372591,"output_tokens":12722,"cache_read_tokens":1613568},{"date":"2026-08-08 13:00","input_tokens":63145,"output_tokens":48157,"cache_read_tokens":5791744},{"date":"2026-08-08 14:00","input_tokens":56649,"output_tokens":64445,"cache_read_tokens":8839808},{"date":"2026-08-08 15:00","input_tokens":143156,"output_tokens":36706,"cache_read_tokens":3766656},{"date":"2026-08-08 16:00","input_tokens":22530,"output_tokens":28895,"cache_read_tokens":10482944},{"date":"2026-08-08 17:00","input_tokens":18013,"output_tokens":29646,"cache_read_tokens":10201600},{"date":"2026-08-08 18:00","input_tokens":4344,"output_tokens":12032,"cache_read_tokens":6752256},{"date":"2026-08-08 19:00","input_tokens":13647,"output_tokens":17729,"cache_read_tokens":7956480},{"date":"2026-08-08 20:00","input_tokens":205520,"output_tokens":15388,"cache_read_tokens":1904384},{"date":"2026-08-08 21:00","input_tokens":159665,"output_tokens":23730,"cache_read_tokens":1504640},{"date":"2026-08-08 22:00","input_tokens":6585,"output_tokens":7282,"cache_read_tokens":293376},{"date":"2026-08-08 23:00","input_tokens":35444,"output_tokens":29286,"cache_read_tokens":3727104},{"date":"2026-08-09 12:00","input_tokens":241653,"output_tokens":53878,"cache_read_tokens":10024064},{"date":"2026-08-09 13:00","input_tokens":8497,"output_tokens":8353,"cache_read_tokens":4419584},{"date":"2026-08-09 14:00","input_tokens":22573,"output_tokens":25603,"cache_read_tokens":8842752},{"date":"2026-08-09 15:00","input_tokens":9176,"output_tokens":23915,"cache_read_tokens":11751296},{"date":"2026-08-09 16:00","input_tokens":527734,"output_tokens":45595,"cache_read_tokens":7742080},{"date":"2026-08-09 17:00","input_tokens":110104,"output_tokens":26353,"cache_read_tokens":4027264},{"date":"2026-08-09 18:00","input_tokens":68487,"output_tokens":46689,"cache_read_tokens":7320832},{"date":"2026-08-09 19:00","input_tokens":35269,"output_tokens":30402,"cache_read_tokens":22792704},{"date":"2026-08-09 20:00","input_tokens":28579,"output_tokens":24617,"cache_read_tokens":22791040},{"date":"2026-08-09 21:00","input_tokens":11736,"output_tokens":19825,"cache_read_tokens":18679936},{"date":"2026-08-09 22:00","input_tokens":27136,"output_tokens":22171,"cache_read_tokens":23418752},{"date":"2026-08-09 23:00","input_tokens":9220,"output_tokens":11815,"cache_read_tokens":11021696},{"date":"2026-08-10 00:00","input_tokens":657026,"output_tokens":8477,"cache_read_tokens":10024320},{"date":"2026-08-10 10:00","input_tokens":1180739,"output_tokens":98795,"cache_read_tokens":4968960},{"date":"2026-08-10 11:00","input_tokens":283409,"output_tokens":81102,"cache_read_tokens":5485568},{"date":"2026-08-10 13:00","input_tokens":151880,"output_tokens":41895,"cache_read_tokens":4664320},{"date":"2026-08-10 14:00","input_tokens":125435,"output_tokens":40379,"cache_read_tokens":10813696},{"date":"2026-08-10 15:00","input_tokens":67127,"output_tokens":73380,"cache_read_tokens":16263168},{"date":"2026-08-10 16:00","input_tokens":16493,"output_tokens":21844,"cache_read_tokens":18164736},{"date":"2026-08-10 18:00","input_tokens":334318,"output_tokens":18077,"cache_read_tokens":1887744},{"date":"2026-08-10 19:00","input_tokens":99680,"output_tokens":70510,"cache_read_tokens":9448320},{"date":"2026-08-10 20:00","input_tokens":230201,"output_tokens":81251,"cache_read_tokens":24786048},{"date":"2026-08-10 21:00","input_tokens":56031,"output_tokens":40698,"cache_read_tokens":44740608},{"date":"2026-08-10 22:00","input_tokens":108544,"output_tokens":54411,"cache_read_tokens":20050944},{"date":"2026-08-10 23:00","input_tokens":54346,"output_tokens":47209,"cache_read_tokens":40755840},{"date":"2026-08-11 00:00","input_tokens":605585,"output_tokens":12485,"cache_read_tokens":24520576},{"date":"2026-08-11 09:00","input_tokens":1308675,"output_tokens":13181,"cache_read_tokens":12265088},{"date":"2026-08-11 10:00","input_tokens":159939,"output_tokens":41457,"cache_read_tokens":8576000},{"date":"2026-08-11 11:00","input_tokens":317999,"output_tokens":89107,"cache_read_tokens":12993664},{"date":"2026-08-11 12:00","input_tokens":318150,"output_tokens":106786,"cache_read_tokens":8893056},{"date":"2026-08-11 13:00","input_tokens":320963,"output_tokens":135779,"cache_read_tokens":21022976},{"date":"2026-08-11 14:00","input_tokens":1532406,"output_tokens":116950,"cache_read_tokens":14906624},{"date":"2026-08-11 15:00","input_tokens":835139,"output_tokens":170309,"cache_read_tokens":27196288},{"date":"2026-08-11 16:00","input_tokens":1290988,"output_tokens":153596,"cache_read_tokens":33700352},{"date":"2026-08-11 17:00","input_tokens":237988,"output_tokens":59470,"cache_read_tokens":43152512},{"date":"2026-08-11 18:00","input_tokens":394631,"output_tokens":61086,"cache_read_tokens":44007808},{"date":"2026-08-11 19:00","input_tokens":350543,"output_tokens":56227,"cache_read_tokens":30556288},{"date":"2026-08-11 20:00","input_tokens":876010,"output_tokens":48056,"cache_read_tokens":16152448},{"date":"2026-08-11 21:00","input_tokens":189921,"output_tokens":72401,"cache_read_tokens":7864960},{"date":"2026-08-11 22:00","input_tokens":163359,"output_tokens":21920,"cache_read_tokens":11226880},{"date":"2026-08-11 23:00","input_tokens":289788,"output_tokens":163229,"cache_read_tokens":24461568},{"date":"2026-08-12 00:00","input_tokens":512256,"output_tokens":26777,"cache_read_tokens":6110080},{"date":"2026-08-12 09:00","input_tokens":755482,"output_tokens":103673,"cache_read_tokens":5591936},{"date":"2026-08-12 10:00","input_tokens":1371586,"output_tokens":177168,"cache_read_tokens":22934528},{"date":"2026-08-12 11:00","input_tokens":204263,"output_tokens":52580,"cache_read_tokens":26478848},{"date":"2026-08-12 12:00","input_tokens":149052,"output_tokens":31897,"cache_read_tokens":16080384},{"date":"2026-08-12 13:00","input_tokens":232940,"output_tokens":41601,"cache_read_tokens":21176192},{"date":"2026-08-12 14:00","input_tokens":301537,"output_tokens":98929,"cache_read_tokens":31827968},{"date":"2026-08-12 15:00","input_tokens":278554,"output_tokens":44799,"cache_read_tokens":19547136},{"date":"2026-08-12 16:00","input_tokens":601880,"output_tokens":184416,"cache_read_tokens":17854720},{"date":"2026-08-12 17:00","input_tokens":359529,"output_tokens":87979,"cache_read_tokens":33374592},{"date":"2026-08-12 18:00","input_tokens":334150,"output_tokens":63986,"cache_read_tokens":20483200},{"date":"2026-08-12 19:00","input_tokens":380208,"output_tokens":58932,"cache_read_tokens":27313280},{"date":"2026-08-12 20:00","input_tokens":220484,"output_tokens":52887,"cache_read_tokens":32141056},{"date":"2026-08-12 21:00","input_tokens":215054,"output_tokens":23293,"cache_read_tokens":23044224},{"date":"2026-08-12 22:00","input_tokens":298687,"output_tokens":59065,"cache_read_tokens":12826752},{"date":"2026-08-12 23:00","input_tokens":548815,"output_tokens":118101,"cache_read_tokens":20278144},{"date":"2026-08-13 00:00","input_tokens":777885,"output_tokens":82302,"cache_read_tokens":19256960},{"date":"2026-08-13 09:00","input_tokens":41544,"output_tokens":52762,"cache_read_tokens":4545152},{"date":"2026-08-13 10:00","input_tokens":299212,"output_tokens":146977,"cache_read_tokens":31293312},{"date":"2026-08-13 11:00","input_tokens":386249,"output_tokens":96573,"cache_read_tokens":25719040},{"date":"2026-08-13 12:00","input_tokens":332744,"output_tokens":59936,"cache_read_tokens":28429056},{"date":"2026-08-13 13:00","input_tokens":70899,"output_tokens":38269,"cache_read_tokens":37352704},{"date":"2026-08-13 14:00","input_tokens":492989,"output_tokens":108710,"cache_read_tokens":40095872},{"date":"2026-08-13 15:00","input_tokens":405288,"output_tokens":181906,"cache_read_tokens":48355584},{"date":"2026-08-13 16:00","input_tokens":901576,"output_tokens":182202,"cache_read_tokens":40134400},{"date":"2026-08-13 17:00","input_tokens":1074767,"output_tokens":71534,"cache_read_tokens":12293120},{"date":"2026-08-13 18:00","input_tokens":341849,"output_tokens":82725,"cache_read_tokens":14962432},{"date":"2026-08-13 19:00","input_tokens":603201,"output_tokens":99057,"cache_read_tokens":18371840},{"date":"2026-08-13 20:00","input_tokens":480793,"output_tokens":94277,"cache_read_tokens":8465792},{"date":"2026-08-13 21:00","input_tokens":236745,"output_tokens":50941,"cache_read_tokens":3836544},{"date":"2026-08-13 22:00","input_tokens":389780,"output_tokens":81733,"cache_read_tokens":15379200},{"date":"2026-08-13 23:00","input_tokens":322852,"output_tokens":95349,"cache_read_tokens":28826240},{"date":"2026-08-14 00:00","input_tokens":664207,"output_tokens":39081,"cache_read_tokens":16511488},{"date":"2026-08-14 08:00","input_tokens":89243,"output_tokens":16164,"cache_read_tokens":4987008},{"date":"2026-08-14 09:00","input_tokens":382140,"output_tokens":47302,"cache_read_tokens":7410816},{"date":"2026-08-14 10:00","input_tokens":1030010,"output_tokens":187377,"cache_read_tokens":37617536},{"date":"2026-08-14 11:00","input_tokens":2366092,"output_tokens":303673,"cache_read_tokens":73020928},{"date":"2026-08-14 12:00","input_tokens":1878680,"output_tokens":220539,"cache_read_tokens":112526848},{"date":"2026-08-14 13:00","input_tokens":848690,"output_tokens":89114,"cache_read_tokens":33915392},{"date":"2026-08-14 14:00","input_tokens":1321491,"output_tokens":277613,"cache_read_tokens":92553344},{"date":"2026-08-14 15:00","input_tokens":864723,"output_tokens":161801,"cache_read_tokens":45760512},{"date":"2026-08-14 16:00","input_tokens":208421,"output_tokens":50404,"cache_read_tokens":14048256},{"date":"2026-08-14 17:00","input_tokens":218046,"output_tokens":46693,"cache_read_tokens":11932544},{"date":"2026-08-14 18:00","input_tokens":900086,"output_tokens":154811,"cache_read_tokens":32567424},{"date":"2026-08-14 19:00","input_tokens":121056,"output_tokens":38350,"cache_read_tokens":9983872},{"date":"2026-08-14 20:00","input_tokens":165765,"output_tokens":47036,"cache_read_tokens":22069504},{"date":"2026-08-14 21:00","input_tokens":547842,"output_tokens":123037,"cache_read_tokens":28071296},{"date":"2026-08-14 22:00","input_tokens":469242,"output_tokens":131345,"cache_read_tokens":53953024},{"date":"2026-08-14 23:00","input_tokens":39669,"output_tokens":9696,"cache_read_tokens":8237696},{"date":"2026-08-15 15:00","input_tokens":1234450,"output_tokens":147681,"cache_read_tokens":10680832},{"date":"2026-08-15 16:00","input_tokens":628811,"output_tokens":100325,"cache_read_tokens":13140736},{"date":"2026-08-15 17:00","input_tokens":604102,"output_tokens":148072,"cache_read_tokens":47856256},{"date":"2026-08-15 18:00","input_tokens":161954,"output_tokens":46603,"cache_read_tokens":32694528},{"date":"2026-08-15 22:00","input_tokens":44333,"output_tokens":17526,"cache_read_tokens":12310272},{"date":"2026-08-15 23:00","input_tokens":326666,"output_tokens":83651,"cache_read_tokens":37782656},{"date":"2026-08-16 00:00","input_tokens":88144,"output_tokens":28211,"cache_read_tokens":16482688},{"date":"2026-08-16 01:00","input_tokens":451905,"output_tokens":61729,"cache_read_tokens":8901760},{"date":"2026-08-16 10:00","input_tokens":208899,"output_tokens":73045,"cache_read_tokens":19701376},{"date":"2026-08-16 11:00","input_tokens":1078729,"output_tokens":184667,"cache_read_tokens":54105088},{"date":"2026-08-16 12:00","input_tokens":4190299,"output_tokens":98449,"cache_read_tokens":62015232},{"date":"2026-08-16 13:00","input_tokens":955565,"output_tokens":54322,"cache_read_tokens":26075392},{"date":"2026-08-16 14:00","input_tokens":196101,"output_tokens":56392,"cache_read_tokens":11109376},{"date":"2026-08-16 15:00","input_tokens":178984,"output_tokens":77291,"cache_read_tokens":28452480},{"date":"2026-08-16 16:00","input_tokens":745772,"output_tokens":159999,"cache_read_tokens":43929472},{"date":"2026-08-16 17:00","input_tokens":448723,"output_tokens":156379,"cache_read_tokens":52811648},{"date":"2026-08-16 18:00","input_tokens":424040,"output_tokens":149644,"cache_read_tokens":65201024},{"date":"2026-08-16 19:00","input_tokens":1633935,"output_tokens":169007,"cache_read_tokens":63489920},{"date":"2026-08-16 20:00","input_tokens":743444,"output_tokens":59694,"cache_read_tokens":28520320},{"date":"2026-08-16 21:00","input_tokens":495441,"output_tokens":142544,"cache_read_tokens":24828416},{"date":"2026-08-16 22:00","input_tokens":246864,"output_tokens":72571,"cache_read_tokens":31656960},{"date":"2026-08-16 23:00","input_tokens":162455,"output_tokens":46733,"cache_read_tokens":19332480},{"date":"2026-08-17 00:00","input_tokens":163778,"output_tokens":72726,"cache_read_tokens":23080064},{"date":"2026-08-17 09:00","input_tokens":583951,"output_tokens":42669,"cache_read_tokens":509568},{"date":"2026-08-17 10:00","input_tokens":25179,"output_tokens":95717,"cache_read_tokens":41472},{"date":"2026-08-17 11:00","input_tokens":205841,"output_tokens":76350,"cache_read_tokens":13703808},{"date":"2026-08-17 12:00","input_tokens":218427,"output_tokens":103415,"cache_read_tokens":15202432},{"date":"2026-08-17 13:00","input_tokens":152174,"output_tokens":100998,"cache_read_tokens":14457600},{"date":"2026-08-17 14:00","input_tokens":257829,"output_tokens":91132,"cache_read_tokens":27881600},{"date":"2026-08-17 15:00","input_tokens":428127,"output_tokens":102739,"cache_read_tokens":33665664},{"date":"2026-08-17 16:00","input_tokens":906549,"output_tokens":101192,"cache_read_tokens":27358336},{"date":"2026-08-17 17:00","input_tokens":1262239,"output_tokens":236913,"cache_read_tokens":57218432},{"date":"2026-08-17 18:00","input_tokens":935110,"output_tokens":120714,"cache_read_tokens":40013184},{"date":"2026-08-17 19:00","input_tokens":83435,"output_tokens":52661,"cache_read_tokens":19478656},{"date":"2026-08-17 20:00","input_tokens":937991,"output_tokens":35503,"cache_read_tokens":18942336},{"date":"2026-08-17 21:00","input_tokens":135231,"output_tokens":74653,"cache_read_tokens":37936000},{"date":"2026-08-17 22:00","input_tokens":1604079,"output_tokens":106894,"cache_read_tokens":28337920},{"date":"2026-08-17 23:00","input_tokens":14374567,"output_tokens":77604,"cache_read_tokens":110592},{"date":"2026-08-18 08:00","input_tokens":241530,"output_tokens":51713,"cache_read_tokens":9678720},{"date":"2026-08-18 09:00","input_tokens":825988,"output_tokens":65073,"cache_read_tokens":42791424},{"date":"2026-08-18 10:00","input_tokens":594812,"output_tokens":137021,"cache_read_tokens":77331840},{"date":"2026-08-18 11:00","input_tokens":767934,"output_tokens":58934,"cache_read_tokens":53369728},{"date":"2026-08-18 12:00","input_tokens":513870,"output_tokens":119911,"cache_read_tokens":14770048},{"date":"2026-08-18 13:00","input_tokens":107925,"output_tokens":28488,"cache_read_tokens":12046080},{"date":"2026-08-18 14:00","input_tokens":549484,"output_tokens":102669,"cache_read_tokens":26673280},{"date":"2026-08-18 15:00","input_tokens":345907,"output_tokens":118422,"cache_read_tokens":58101120},{"date":"2026-08-18 16:00","input_tokens":427656,"output_tokens":141902,"cache_read_tokens":21785600},{"date":"2026-08-18 17:00","input_tokens":971632,"output_tokens":218547,"cache_read_tokens":53057024},{"date":"2026-08-18 18:00","input_tokens":621114,"output_tokens":104834,"cache_read_tokens":34350848},{"date":"2026-08-18 19:00","input_tokens":657452,"output_tokens":93770,"cache_read_tokens":18738432},{"date":"2026-08-18 20:00","input_tokens":466096,"output_tokens":135886,"cache_read_tokens":18908800},{"date":"2026-08-18 21:00","input_tokens":44089,"output_tokens":24495,"cache_read_tokens":7839744},{"date":"2026-08-18 22:00","input_tokens":1419,"output_tokens":1708,"cache_read_tokens":353920},{"date":"2026-08-18 23:00","input_tokens":52598,"output_tokens":28669,"cache_read_tokens":10011008},{"date":"2026-08-19 09:00","input_tokens":337102,"output_tokens":30220,"cache_read_tokens":11920896},{"date":"2026-08-19 10:00","input_tokens":190836,"output_tokens":81314,"cache_read_tokens":12511744},{"date":"2026-08-19 11:00","input_tokens":119284,"output_tokens":62566,"cache_read_tokens":18111360},{"date":"2026-08-19 12:00","input_tokens":135315,"output_tokens":61141,"cache_read_tokens":5548672},{"date":"2026-08-19 13:00","input_tokens":222376,"output_tokens":49915,"cache_read_tokens":4117120},{"date":"2026-08-19 14:00","input_tokens":211106,"output_tokens":98987,"cache_read_tokens":44809472},{"date":"2026-08-19 15:00","input_tokens":130411,"output_tokens":89163,"cache_read_tokens":25028096},{"date":"2026-08-19 16:00","input_tokens":246121,"output_tokens":133606,"cache_read_tokens":63511808},{"date":"2026-08-19 17:00","input_tokens":13417862,"output_tokens":15830,"cache_read_tokens":0},{"date":"2026-08-19 18:00","input_tokens":5879772,"output_tokens":148107,"cache_read_tokens":24212096},{"date":"2026-08-19 20:00","input_tokens":1063987,"output_tokens":6231,"cache_read_tokens":803584},{"date":"2026-08-19 21:00","input_tokens":39,"output_tokens":65,"cache_read_tokens":640},{"date":"2026-08-19 22:00","input_tokens":132012,"output_tokens":57315,"cache_read_tokens":4789248},{"date":"2026-08-19 23:00","input_tokens":80096,"output_tokens":39886,"cache_read_tokens":7192704},{"date":"2026-08-20 00:00","input_tokens":22103,"output_tokens":11102,"cache_read_tokens":4741632},{"date":"2026-08-20 09:00","input_tokens":235162,"output_tokens":7830,"cache_read_tokens":1520768},{"date":"2026-08-20 10:00","input_tokens":215236,"output_tokens":29677,"cache_read_tokens":4322560},{"date":"2026-08-20 11:00","input_tokens":545252,"output_tokens":133009,"cache_read_tokens":21588864},{"date":"2026-08-20 12:00","input_tokens":245980,"output_tokens":93816,"cache_read_tokens":47449856},{"date":"2026-08-20 13:00","input_tokens":65857,"output_tokens":28215,"cache_read_tokens":16616704},{"date":"2026-08-20 14:00","input_tokens":242502,"output_tokens":117781,"cache_read_tokens":44068224},{"date":"2026-08-20 15:00","input_tokens":627880,"output_tokens":41637,"cache_read_tokens":38539392},{"date":"2026-08-20 16:00","input_tokens":730429,"output_tokens":116613,"cache_read_tokens":19346816},{"date":"2026-08-20 17:00","input_tokens":344860,"output_tokens":140414,"cache_read_tokens":51567872},{"date":"2026-08-20 18:00","input_tokens":794183,"output_tokens":137342,"cache_read_tokens":20596608},{"date":"2026-08-20 19:00","input_tokens":486623,"output_tokens":157446,"cache_read_tokens":28682112},{"date":"2026-08-20 20:00","input_tokens":623445,"output_tokens":62654,"cache_read_tokens":43295232},{"date":"2026-08-20 21:00","input_tokens":452366,"output_tokens":14342,"cache_read_tokens":12144128},{"date":"2026-08-20 22:00","input_tokens":223204,"output_tokens":52474,"cache_read_tokens":22764160},{"date":"2026-08-20 23:00","input_tokens":101071,"output_tokens":52428,"cache_read_tokens":24222720},{"date":"2026-08-21 00:00","input_tokens":61569,"output_tokens":14701,"cache_read_tokens":15660032},{"date":"2026-08-21 09:00","input_tokens":2207562,"output_tokens":11108,"cache_read_tokens":3014447},{"date":"2026-08-21 10:00","input_tokens":2520928,"output_tokens":146660,"cache_read_tokens":21108959},{"date":"2026-08-21 11:00","input_tokens":769615,"output_tokens":74813,"cache_read_tokens":33453184},{"date":"2026-08-21 12:00","input_tokens":356974,"output_tokens":81545,"cache_read_tokens":13400832},{"date":"2026-08-21 13:00","input_tokens":317720,"output_tokens":82990,"cache_read_tokens":36031232},{"date":"2026-08-21 14:00","input_tokens":363604,"output_tokens":63837,"cache_read_tokens":18632448},{"date":"2026-08-21 15:00","input_tokens":71928,"output_tokens":28425,"cache_read_tokens":16258688},{"date":"2026-08-21 16:00","input_tokens":66884,"output_tokens":43713,"cache_read_tokens":60646784},{"date":"2026-08-21 17:00","input_tokens":230505,"output_tokens":72324,"cache_read_tokens":23780736},{"date":"2026-08-21 18:00","input_tokens":938698,"output_tokens":174957,"cache_read_tokens":36843264},{"date":"2026-08-21 19:00","input_tokens":148308,"output_tokens":49630,"cache_read_tokens":33484288},{"date":"2026-08-21 20:00","input_tokens":202196,"output_tokens":78761,"cache_read_tokens":33060992},{"date":"2026-08-21 21:00","input_tokens":107692,"output_tokens":41384,"cache_read_tokens":26678784},{"date":"2026-08-21 22:00","input_tokens":366860,"output_tokens":100493,"cache_read_tokens":46455424},{"date":"2026-08-21 23:00","input_tokens":135657,"output_tokens":52597,"cache_read_tokens":30140800},{"date":"2026-08-22 00:00","input_tokens":924473,"output_tokens":247006,"cache_read_tokens":29657088},{"date":"2026-08-22 01:00","input_tokens":36890,"output_tokens":11255,"cache_read_tokens":8815616},{"date":"2026-08-22 08:00","input_tokens":38511,"output_tokens":10486,"cache_read_tokens":1186688},{"date":"2026-08-22 10:00","input_tokens":578592,"output_tokens":25809,"cache_read_tokens":20012672},{"date":"2026-08-22 11:00","input_tokens":219914,"output_tokens":68464,"cache_read_tokens":8875264},{"date":"2026-08-22 12:00","input_tokens":490148,"output_tokens":67752,"cache_read_tokens":13517696},{"date":"2026-08-22 13:00","input_tokens":241176,"output_tokens":61803,"cache_read_tokens":23850752},{"date":"2026-08-22 14:00","input_tokens":32172,"output_tokens":11686,"cache_read_tokens":10970496},{"date":"2026-08-22 17:00","input_tokens":287620,"output_tokens":75074,"cache_read_tokens":23178368},{"date":"2026-08-22 20:00","input_tokens":18041,"output_tokens":4613,"cache_read_tokens":996992},{"date":"2026-08-22 21:00","input_tokens":190599,"output_tokens":40014,"cache_read_tokens":19817216},{"date":"2026-08-22 22:00","input_tokens":84675,"output_tokens":21345,"cache_read_tokens":18088960},{"date":"2026-08-22 23:00","input_tokens":90258,"output_tokens":28586,"cache_read_tokens":14258304},{"date":"2026-08-23 00:00","input_tokens":105855,"output_tokens":30119,"cache_read_tokens":22429440},{"date":"2026-08-23 01:00","input_tokens":121388,"output_tokens":45881,"cache_read_tokens":44950016},{"date":"2026-08-23 10:00","input_tokens":62498,"output_tokens":13019,"cache_read_tokens":1856896},{"date":"2026-08-23 12:00","input_tokens":181688,"output_tokens":30530,"cache_read_tokens":1690496},{"date":"2026-08-23 13:00","input_tokens":372501,"output_tokens":65855,"cache_read_tokens":7308672},{"date":"2026-08-23 14:00","input_tokens":201223,"output_tokens":8115,"cache_read_tokens":3425024},{"date":"2026-08-23 15:00","input_tokens":62798,"output_tokens":25894,"cache_read_tokens":14069760},{"date":"2026-08-23 16:00","input_tokens":85296,"output_tokens":36489,"cache_read_tokens":18005376},{"date":"2026-08-23 17:00","input_tokens":357096,"output_tokens":74175,"cache_read_tokens":17558528},{"date":"2026-08-23 18:00","input_tokens":148677,"output_tokens":59233,"cache_read_tokens":20653696},{"date":"2026-08-23 19:00","input_tokens":106180,"output_tokens":36125,"cache_read_tokens":16761728},{"date":"2026-08-23 20:00","input_tokens":88977,"output_tokens":18740,"cache_read_tokens":1246976},{"date":"2026-08-23 21:00","input_tokens":2221027,"output_tokens":244938,"cache_read_tokens":28565376},{"date":"2026-08-23 22:00","input_tokens":143049,"output_tokens":58433,"cache_read_tokens":3857664},{"date":"2026-08-23 23:00","input_tokens":6800,"output_tokens":5299,"cache_read_tokens":779136},{"date":"2026-08-24 09:00","input_tokens":167918,"output_tokens":4645,"cache_read_tokens":814592},{"date":"2026-08-24 10:00","input_tokens":156606,"output_tokens":38022,"cache_read_tokens":8575488},{"date":"2026-08-24 11:00","input_tokens":716482,"output_tokens":189231,"cache_read_tokens":47803392},{"date":"2026-08-24 12:00","input_tokens":452750,"output_tokens":44104,"cache_read_tokens":28867200},{"date":"2026-08-24 13:00","input_tokens":377160,"output_tokens":104090,"cache_read_tokens":67824512},{"date":"2026-08-24 14:00","input_tokens":471572,"output_tokens":61237,"cache_read_tokens":67182464},{"date":"2026-08-24 15:00","input_tokens":993972,"output_tokens":96474,"cache_read_tokens":79584256},{"date":"2026-08-24 16:00","input_tokens":1515362,"output_tokens":112779,"cache_read_tokens":29734016},{"date":"2026-08-24 17:00","input_tokens":976218,"output_tokens":35276,"cache_read_tokens":14705408},{"date":"2026-08-24 18:00","input_tokens":1494520,"output_tokens":89736,"cache_read_tokens":20574720},{"date":"2026-08-24 19:00","input_tokens":510207,"output_tokens":35254,"cache_read_tokens":26657024},{"date":"2026-08-24 20:00","input_tokens":619166,"output_tokens":157733,"cache_read_tokens":28843520},{"date":"2026-08-24 21:00","input_tokens":110221,"output_tokens":47467,"cache_read_tokens":27921920},{"date":"2026-08-24 22:00","input_tokens":141772,"output_tokens":68966,"cache_read_tokens":6708480},{"date":"2026-08-24 23:00","input_tokens":149622,"output_tokens":83184,"cache_read_tokens":31353216},{"date":"2026-08-25 00:00","input_tokens":55378,"output_tokens":32685,"cache_read_tokens":28445312},{"date":"2026-08-25 09:00","input_tokens":1005610,"output_tokens":31449,"cache_read_tokens":30793856},{"date":"2026-08-25 10:00","input_tokens":2875186,"output_tokens":18786,"cache_read_tokens":25227520},{"date":"2026-08-25 11:00","input_tokens":1718822,"output_tokens":81867,"cache_read_tokens":31323520},{"date":"2026-08-25 12:00","input_tokens":1157245,"output_tokens":124215,"cache_read_tokens":26699136},{"date":"2026-08-25 13:00","input_tokens":84799,"output_tokens":29101,"cache_read_tokens":20319232}];
+
+// ===== 全局状态 =====
+let providers = [];
+let fxRates = { USD: 6.74, CNY: 1 };
+let hourly = null;
+let hourlyMeta = null;
+let bestPlan = null;
+let bestCombo = null;
+let allProviders = [];   // 全部 provider（含禁用，管理弹窗用）
+
+const $ = id => document.getElementById(id);
+const num = id => parseFloat($(id).value) || 0;
+
+// ===== 小时数据 =====
+function isPeakHour(ts) {
+  const dt = new Date(ts.replace(' ', 'T') + ':00+08:00');
+  const wd = dt.getUTCDay();
+  const h = dt.getUTCHours();
+  const wk = wd >= 1 && wd <= 5;
+  return wk && (h >= 9 && h <= 11 || h >= 14 && h <= 17);
+}
+
+function parseHourlyData() {
+  const raw = $('hourlyJson').value.trim();
+  const msg = $('fetchMsg');
+  try {
+    let arr = JSON.parse(raw);
+    if (arr.data && Array.isArray(arr.data.trend)) arr = arr.data.trend;
+    if (!Array.isArray(arr)) throw new Error('不是数组');
+    hourly = arr.map(x => ({
+      date: x.date,
+      in: x.input_tokens || 0,
+      out: x.output_tokens || 0,
+      cache: x.cache_read_tokens || 0,
+    })).filter(x => x.date);
+    if (!hourly.length) throw new Error('空数据');
+    const days = {};
+    let tIn=0,tOut=0,tCache=0,pIn=0,pOut=0,pCache=0;
+    hourly.forEach(h => {
+      const day = h.date.slice(0,10);
+      days[day] = days[day] || {in:0,out:0,cache:0};
+      days[day].in += h.in; days[day].out += h.out; days[day].cache += h.cache;
+      tIn+=h.in; tOut+=h.out; tCache+=h.cache;
+      if (isPeakHour(h.date)) { pIn+=h.in; pOut+=h.out; pCache+=h.cache; }
+    });
+    hourlyMeta = { days, totalIn:tIn, totalOut:tOut, totalCache:tCache, peakIn:pIn, peakOut:pOut, peakCache:pCache, dayCount:Object.keys(days).length };
+    msg.textContent = `✓ 已解析 ${hourly.length} 小时 / ${hourlyMeta.dayCount} 天数据`;
+    msg.className = 'hint ok';
+    compute();
+  } catch (e) {
+    msg.textContent = '解析失败：' + e.message;
+    msg.className = 'hint err';
+  }
+}
+
+// ===== Provider 计算引擎 =====
+// 命中价格区间：禁止重叠、拼满 00:00~24:00；返回该小时价格区间或 null
+function priceForHour(p, hh) {
+  if (!p.prices || !p.prices.length) return null;
+  for (const pr of p.prices) {
+    const s = parseInt(pr.start.slice(0,2), 10);
+    const e = parseInt(pr.end.slice(0,2), 10);
+    if (hh >= s && hh < e) return pr;
+  }
+  return null;
+}
+
+// 消耗 USD（按 provider 价格 × 小时数据；价格币种统一折 USD）
+function providerCostUSD(p) {
+  if (!hourly) return 0;
+  let usd = 0;
+  hourly.forEach(h => {
+    const hh = parseInt(h.date.slice(11,13), 10);
+    const pr = priceForHour(p, hh);
+    if (!pr) return;
+    const toUSD = fxRates[pr.currency] != null && fxRates.USD ? fxRates[pr.currency] / fxRates.USD : 1;
+    usd += (h.in*pr.in + h.out*pr.out + h.cache*pr.cacheRead)/1e6 * toUSD;
+  });
+  return usd;
+}
+
+// 各窗口峰值消耗（USD）：{5h, day, week, month}
+function windowPeaks(p) {
+  const peaks = { month: providerCostUSD(p) };
+  if (!hourly) return peaks;
+  const hc = hourly.map(h => {
+    const hh = parseInt(h.date.slice(11,13), 10);
+    const pr = priceForHour(p, hh);
+    if (!pr) return 0;
+    const toUSD = fxRates[pr.currency] != null && fxRates.USD ? fxRates[pr.currency] / fxRates.USD : 1;
+    return (h.in*pr.in + h.out*pr.out + h.cache*pr.cacheRead)/1e6 * toUSD;
+  });
+  // day
+  const byDay = {};
+  hourly.forEach((h,i) => { const d = h.date.slice(0,10); byDay[d] = (byDay[d]||0) + hc[i]; });
+  peaks.day = Math.max(0, ...Object.values(byDay));
+  // week（ISO 周）
+  const byWeek = {};
+  hourly.forEach((h,i) => {
+    const d = new Date(h.date.slice(0,10) + 'T00:00:00+08:00');
+    const iso = d.getUTCFullYear() + '-W' + String(Math.ceil((((d - new Date(Date.UTC(d.getUTCFullYear(),0,1))) / 86400000) + 1) / 7)).padStart(2,'0');
+    byWeek[iso] = (byWeek[iso]||0) + hc[i];
+  });
+  peaks.week = Math.max(0, ...Object.values(byWeek));
+  // 5h 滑动窗口
+  let max5 = 0;
+  for (let i = 0; i < hc.length; i++) {
+    let s = 0;
+    for (let j = i; j < hc.length && j < i + 5; j++) s += hc[j];
+    max5 = Math.max(max5, s);
+  }
+  peaks['5h'] = max5;
+  return peaks;
+}
+
+// 成本折 CNY：充值机制
+//  fixed:      成本CNY = fixedMonthly × fxRates[recharge.currency]
+//  multiplier: 成本CNY = 消耗USD × rate × fxRates[recharge.currency]
+function rechargeCNY(p, costUSD) {
+  const rc = p.recharge || {};
+  if (rc.type === 'fixed') {
+    return (rc.fixedMonthly || 0) * (fxRates[rc.currency] != null ? fxRates[rc.currency] : fxRates.USD);
+  }
+  // multiplier
+  return costUSD * (rc.rate || 0) * (fxRates[rc.currency] != null ? fxRates[rc.currency] : fxRates.USD);
+}
+
+// 逐小时模拟：n 个账号下各窗口（5h/日/周/月）额度内走订阅，
+// 任一窗口触顶的小时改由 fastmodel 补位（按 fastmodel 价计补位消耗）
+function simulateTopup(p, n) {  const wins = (p.windows || []).filter(w => w.limit > 0);
+  const fm = providers.find(x => x.id === 'fastmodel') || null;
+  let subUSD = 0, topupUSD = 0;
+  const deque5 = [];          // 5h 滑动窗口消耗（provider 价）
+  let dayKey = null, daySum = 0;
+  let weekKey = null, weekSum = 0;
+  let monthSum = 0;
+  hourly.forEach(h => {
+    const hh = parseInt(h.date.slice(11,13), 10);
+    const pr = priceForHour(p, hh);
+    if (!pr) return;
+    const toUSD = fxRates[pr.currency] != null && fxRates.USD ? fxRates[pr.currency] / fxRates.USD : 1;
+    const cost = (h.in*pr.in + h.out*pr.out + h.cache*pr.cacheRead)/1e6 * toUSD;
+
+    const day = h.date.slice(0,10);
+    if (day !== dayKey) { dayKey = day; daySum = 0; }
+    const dd = new Date(h.date.slice(0,10) + 'T00:00:00+08:00');
+    const iso = dd.getUTCFullYear() + '-W' + String(Math.ceil((((dd - new Date(Date.UTC(dd.getUTCFullYear(),0,1))) / 86400000) + 1) / 7)).padStart(2,'0');
+    if (iso !== weekKey) { weekKey = iso; weekSum = 0; }
+    deque5.push(cost);
+    while (deque5.length > 5) deque5.shift();
+    const sum5 = deque5.reduce((a,b) => a+b, 0);
+
+    let ok = true;
+    wins.forEach(w => {
+      const lim = n * w.limit;
+      if (w.type === '5h'    && sum5 > lim) ok = false;
+      if (w.type === 'day'   && daySum + cost > lim) ok = false;
+      if (w.type === 'week'  && weekSum + cost > lim) ok = false;
+      if (w.type === 'month' && monthSum + cost > lim) ok = false;
+    });
+
+    if (ok) {
+      subUSD += cost;
+      daySum += cost; weekSum += cost; monthSum += cost;
+    } else if (fm) {
+      // 触顶小时 → 补位，按 fastmodel 标价计消耗，不占用订阅额度
+      const fp = priceForHour(fm, hh);
+      if (fp) {
+        const fUSD = fxRates[fp.currency] != null && fxRates.USD ? fxRates[fp.currency] / fxRates.USD : 1;
+        topupUSD += (h.in*fp.in + h.out*fp.out + h.cache*fp.cacheRead)/1e6 * fUSD;
+      }
+    }
+  });
+  return { subUSD, topupUSD };
+}
+
+// 组合窗口模拟：多个 provider 混用（不区分订阅/paygo）。
+// 订阅按自身价格体系计量各自窗口额度，逐小时尝试用订阅覆盖；
+// 全部订阅触顶的小时由溢出承载 payer（paygo，按量）按自身价计费；
+// payer 为空时溢出小时标记 overflow（该组合不可行）
+function simulateTopupCombo(items, payer) {
+  // 每个订阅独立窗口状态
+  const states = items.map(() => ({ deque5: [], dayKey: null, daySum: 0, weekKey: null, weekSum: 0, monthSum: 0 }));
+  let topupUSD = 0;
+  let overflow = false;
+  hourly.forEach(h => {
+    const hh = parseInt(h.date.slice(11,13), 10);
+    const day = h.date.slice(0,10);
+    const dd = new Date(h.date.slice(0,10) + 'T00:00:00+08:00');
+    const iso = dd.getUTCFullYear() + '-W' + String(Math.ceil((((dd - new Date(Date.UTC(dd.getUTCFullYear(),0,1))) / 86400000) + 1) / 7)).padStart(2,'0');
+
+    // 跨日/跨周先重置各订阅窗口累计
+    states.forEach(st => {
+      if (st.dayKey !== day) { st.dayKey = day; st.daySum = 0; }
+      if (st.weekKey !== iso) { st.weekKey = iso; st.weekSum = 0; }
+    });
+
+    // 该小时按各订阅自身价计算的消耗
+    const costs = items.map(it => {
+      const pr = priceForHour(it.p, hh);
+      if (!pr) return 0;
+      const toUSD = fxRates[pr.currency] != null && fxRates.USD ? fxRates[pr.currency] / fxRates.USD : 1;
+      return (h.in*pr.in + h.out*pr.out + h.cache*pr.cacheRead)/1e6 * toUSD;
+    });
+
+    // 逐订阅尝试承载：所有窗口（按自身价）未触顶即可
+    let covered = false;
+    items.forEach((it, j) => {
+      if (covered) return;
+      const st = states[j];
+      const cost = costs[j];
+      const wins = (it.p.windows || []).filter(w => w.limit > 0);
+      // 更新滑动窗口临时值（不提交，判断后才提交）
+      const deque5 = st.deque5.concat([cost]);
+      while (deque5.length > 5) deque5.shift();
+      const sum5 = deque5.reduce((a,b) => a+b, 0);
+      let ok = true;
+      wins.forEach(w => {
+        const lim = it.n * w.limit;
+        if (w.type === '5h'    && sum5 > lim) ok = false;
+        if (w.type === 'day'   && st.daySum + cost > lim) ok = false;
+        if (w.type === 'week'  && st.weekSum + cost > lim) ok = false;
+        if (w.type === 'month' && st.monthSum + cost > lim) ok = false;
+      });
+      if (ok) {
+        st.deque5 = deque5;
+        st.daySum += cost; st.weekSum += cost; st.monthSum += cost;
+        covered = true;
+      }
+    });
+
+    if (!covered) {
+      if (payer) {
+        // 溢出小时由 paygo 承载，按 payer 自身价计费
+        const pp = priceForHour(payer, hh);
+        if (pp) {
+          const pUSD = fxRates[pp.currency] != null && fxRates.USD ? fxRates[pp.currency] / fxRates.USD : 1;
+          topupUSD += (h.in*pp.in + h.out*pp.out + h.cache*pp.cacheRead)/1e6 * pUSD;
+        }
+      } else {
+        overflow = true; // 无承载 → 组合不可行
+      }
+    }
+  });
+  return { topupUSD, overflow };
+}
+
+// 排列枚举（组合内订阅数 ≤ 4，全排列开销可接受）
+function permutations(arr) {
+  if (arr.length <= 1) return [arr];
+  const res = [];
+  arr.forEach((x, i) => {
+    permutations(arr.slice(0, i).concat(arr.slice(i + 1))).forEach(p => res.push([x].concat(p)));
+  });
+  return res;
+}
+
+// 订阅混用组合搜索：任意 provider 混用（订阅 + 至多一个 paygo 溢出承载）。
+// 枚举各订阅 0..N 账号 × 组合内覆盖顺序（全排列） × 溢出承载（无 / 各 paygo），
+// 成本 = Σ订阅月费 + 溢出按量费，取全局最小组合（含各订阅单方案：其余订阅 0 账号）
+function comboSearch() {
+  const subs = providers.filter(p => p.mode === 'subscription' && p.prices && p.prices.length);
+  if (!subs.length) return null;
+  const paygos = providers.filter(p => p.mode === 'paygo' && p.prices && p.prices.length);
+  const fixedCNYs = subs.map(p => (p.recharge && p.recharge.type === 'fixed')
+    ? (p.recharge.fixedMonthly || 0) * (fxRates[p.recharge.currency] != null ? fxRates[p.recharge.currency] : fxRates.USD)
+    : 0);
+  const maxNs = subs.map(p => Math.max(1, p.N || 1));
+  let best = null;
+  const counts = new Array(subs.length).fill(0);
+
+  // 评估给定订阅组合（枚举覆盖顺序）× 溢出承载
+  const evaluate = (items, subTotal) => {
+    const perms = permutations(items);
+    perms.forEach(perm => {
+      // 纯订阅（无溢出承载）：仅当无溢出小时才可行
+      const sim0 = simulateTopupCombo(perm, null);
+      if (!sim0.overflow) {
+        const total = subTotal;
+        if (!best || total < best.total) {
+          best = { items, payer: null, subCNY: subTotal, topupUSD: 0, topupCNY: 0, total, pure: true };
+        }
+      }
+      // 各 paygo 作为溢出承载
+      paygos.forEach(pg => {
+        const sim = simulateTopupCombo(perm, pg);
+        const topupCNY = sim.topupUSD > 0 ? rechargeCNY(pg, sim.topupUSD) : 0;
+        const total = subTotal + topupCNY;
+        if (!best || total < best.total) {
+          best = { items, payer: pg, subCNY: subTotal, topupUSD: sim.topupUSD, topupCNY, total, pure: !topupCNY };
+        }
+      });
+    });
+  };
+
+  const dfs = (i, subTotal) => {
+    if (best && subTotal >= best.total) return; // 剪枝：订阅费已 ≥ 当前最优
+    if (i === subs.length) {
+      if (!counts.some(c => c > 0)) return;
+      const items = subs.map((p, j) => ({ p, n: counts[j] })).filter(x => x.n > 0);
+      evaluate(items, subTotal);
+      return;
+    }
+    for (let c = 0; c <= maxNs[i]; c++) { counts[i] = c; dfs(i + 1, subTotal + c * fixedCNYs[i]); }
+  };
+  dfs(0, 0);
+  return best;
+}
+
+// 计算单个 provider
+function calcProvider(p) {
+  const costUSD = providerCostUSD(p);
+  const peaks = windowPeaks(p);
+  const monthWin = (p.windows || []).find(w => w.type === 'month');
+  const monthlyLimit = monthWin && monthWin.limit > 0 ? monthWin.limit : null;
+
+  if (p.mode === 'paygo') {
+    p.costUSD = costUSD;
+    p.N = 1;
+    p.peaks = peaks;
+    const totalCNY = rechargeCNY(p, costUSD);
+    p.combos = [{ n: 0, gap: 0, subCNY: totalCNY, topupUSD: 0, topupCNY: 0, total: totalCNY, pure: true, mode: 'paygo' }];
+    p.best = p.combos[0];
+    return;
+  }
+
+  // subscription：账号数 = max(ceil(月消耗/月额度), 各窗口约束)
+  let N = 1;
+  if (monthlyLimit && monthlyLimit > 0) N = Math.max(N, Math.ceil(costUSD / monthlyLimit));
+  (p.windows || []).forEach(w => {
+    if (w.type === 'month' || !(w.limit > 0)) return;
+    const peak = peaks[w.type] || 0;
+    if (peak > 0) N = Math.max(N, Math.ceil(peak / w.limit));
+  });
+
+  // 遍历账号数：各窗口触顶小时按 fastmodel 补位（软约束模型）
+  const topup = providers.find(x => x.id === 'fastmodel') || providers.find(x => x.mode === 'paygo' && x.recharge && x.recharge.type === 'multiplier');
+  const combos = [];
+  const fixedCNY = p.recharge && p.recharge.type === 'fixed'
+    ? (p.recharge.fixedMonthly || 0) * (fxRates[p.recharge.currency] != null ? fxRates[p.recharge.currency] : fxRates.USD)
+    : 0;
+  for (let n = 1; n <= N; n++) {
+    const subCNY = n * fixedCNY;
+    const sim = simulateTopup(p, n);
+    const topupCNY = sim.topupUSD > 0 && topup ? rechargeCNY(topup, sim.topupUSD) : 0;
+    const total = subCNY + topupCNY;
+    combos.push({ n, gap: 0, subCNY, topupUSD: sim.topupUSD, topupCNY, total, pure: !topupCNY, subUSD: sim.subUSD });
+  }
+  combos.sort((a,b) => a.total - b.total);
+  p.costUSD = costUSD;
+  p.N = N;
+  p.peaks = peaks;
+  p.combos = combos;
+  p.best = combos[0];
+}
+
+// ===== 计算 =====
+function compute() {
+  const useHourly = $('dataMode').value === 'hourly' && hourly && hourly.length > 0;
+  if (useHourly && !hourlyMeta) return;
+
+  // 手动模式：构造合成小时数据（按峰谷占比分摊到 24h，简化）
+  if (!useHourly) {
+    const inp = num('inp'), out = num('out'), cache = num('cache');
+    const Pin = num('pin')/100, Pout = num('pout')/100, Pcache = num('pcache')/100;
+    // 构造 30 天 × 24h 的合成数据（峰谷按占比）
+    const days = [];
+    const now = new Date();
+    for (let d = 29; d >= 0; d--) {
+      const dt = new Date(now); dt.setDate(now.getDate() - d);
+      days.push(dt.toISOString().slice(0,10));
+    }
+    hourly = [];
+    const peakH = [9,10,11,14,15,16,17];
+    days.forEach(day => {
+      for (let hh = 0; hh < 24; hh++) {
+        const isPk = peakH.includes(hh);
+        // 简化：按占比分配到小时（峰谷小时更重）
+        const wIn = isPk ? Pin/7 : (1-Pin)/17;
+        const wOut = isPk ? Pout/7 : (1-Pout)/17;
+        const wCache = isPk ? Pcache/7 : (1-Pcache)/17;
+        hourly.push({ date: `${day} ${String(hh).padStart(2,'0')}:00`, in: inp*wIn, out: out*wOut, cache: cache*wCache });
+      }
+    });
+    hourlyMeta = { dayCount: 30, days: {} };
+    hourly.forEach(h => {
+      const d0 = h.date.slice(0,10);
+      hourlyMeta.days[d0] = hourlyMeta.days[d0] || {in:0,out:0,cache:0};
+      hourlyMeta.days[d0].in += h.in; hourlyMeta.days[d0].out += h.out; hourlyMeta.days[d0].cache += h.cache;
+    });
+  }
+
+  // 计算所有 provider
+  providers.forEach(calcProvider);
+
+  // 订阅混用组合搜索（含各订阅单方案：其余订阅 0 账号）
+  bestCombo = comboSearch();
+
+  // 全局最优 = min(组合方案, 各 paygo 单方案)
+  const comboTotal = bestCombo ? bestCombo.total : Infinity;
+  const paygoPlans = providers.filter(p => p.mode === 'paygo' && p.best);
+  let paygoBest = null;
+  paygoPlans.forEach(p => { if (!paygoBest || p.best.total < paygoBest.best.total) paygoBest = p; });
+  if (bestCombo && comboTotal <= (paygoBest ? paygoBest.best.total : Infinity)) {
+    bestPlan = { name: '组合方案', isCombo: true, best: bestCombo, combo: bestCombo };
+  } else {
+    bestPlan = paygoBest || null;
+  }
+
+  render();
+}
+
+// ===== 渲染 =====
+function fmtUSD(v) { return '$' + (v||0).toFixed(2); }
+function fmtCNY(v) { return '¥' + (v||0).toFixed(2); }
+
+function render() {
+  const g = bestPlan ? bestPlan.best : null;
+  $('summaryBig').textContent = g ? fmtCNY(g.total) + ' /月' : '—';
+  let desc = '';
+  if (bestPlan && g) {
+    if (bestPlan.isCombo) {
+      const comboName = bestPlan.combo.items.map(it => `${it.p.name}×${it.n}`).join(' + ')
+        + (bestPlan.combo.payer ? ` + ${bestPlan.combo.payer.name}` : '');
+      desc = `最优方案：<b>订阅组合</b> ${comboName}`;
+      desc += bestPlan.combo.pure ? '（纯订阅，无溢出）' : `，溢出按 ${bestPlan.combo.payer.name} 计费 ${fmtCNY(bestPlan.combo.topupCNY)}`;
+      desc += `，等值约 ${fmtUSD(g.total / (fxRates.USD || 6.74))}。`;
+    } else {
+      desc = `最优组合：<b>${bestPlan.name}</b> `;
+      desc += g.pure ? `${g.n || 1} 个账号纯订阅（无补位）` : `${g.n || 1} 个账号 + fastmodel 补位`;
+      desc += `，等值约 ${fmtUSD(g.total / (fxRates.USD || 6.74))}。`;
+    }
+  } else {
+    desc = '未配置订阅。';
+  }
+  $('summaryDesc').innerHTML = desc;
+
+  // 方案明细表格（含订阅混用最优组合）
+  renderResultTable();
+
+  renderDailyChart();
+  renderHourlyChart();
+  renderFxRatesBox();
+}
+
+// ===== 方案明细表格 =====
+function renderResultTable() {
+  const tbody = $('resultBody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  const rows = [];
+  // 订阅混用组合方案
+  if (bestCombo) {
+    rows.push({
+      name: bestCombo.items.map(it => `${it.p.name}×${it.n}`).join(' + ')
+        + (bestCombo.payer ? ` + ${bestCombo.payer.name}` : ''),
+      kind: '订阅混用组合',
+      desc: bestCombo.pure ? '纯订阅（无溢出）' : `溢出按 ${bestCombo.payer ? bestCombo.payer.name : '?'} 按量计费`,
+      subCNY: bestCombo.subCNY,
+      topupCNY: bestCombo.topupCNY,
+      total: bestCombo.total,
+      isBest: !!(bestPlan && bestPlan.isCombo),
+      noPrice: false,
+    });
+  }
+  // 各单方案
+  providers.forEach(p => {
+    const b = p.best;
+    if (!b) return;
+    const isBest = !!(bestPlan && !bestPlan.isCombo && p === bestPlan);
+    const noPrice = p.mode === 'subscription' && (!p.prices || !p.prices.length);
+    rows.push({
+      name: p.name,
+      kind: p.mode === 'subscription' ? '额度订阅' : '按量计费',
+      desc: p.mode === 'subscription'
+        ? (noPrice ? '无 token 计价（需实测）' : `${b.n} 账号${b.topupCNY ? ' + 补位' : '（纯订阅）'}`)
+        : '按量（无订阅额度）',
+      subCNY: b.subCNY,
+      topupCNY: b.topupCNY,
+      total: b.total,
+      isBest,
+      noPrice,
+    });
+  });
+  // 需实测类排最后，其余按总成本升序
+  rows.sort((a, b) => (a.noPrice ? 1 : 0) - (b.noPrice ? 1 : 0) || a.total - b.total);
+  rows.forEach(r => {
+    const tr = document.createElement('tr');
+    if (r.isBest) tr.className = 'bestrow';
+    tr.innerHTML = `
+      <td>${r.name}${r.isBest ? ' ⭐' : ''}</td>
+      <td>${r.kind}</td>
+      <td>${r.desc}</td>
+      <td>${r.subCNY ? fmtCNY(r.subCNY) : '—'}</td>
+      <td>${r.topupCNY ? fmtCNY(r.topupCNY) : '—'}</td>
+      <td><b>${fmtCNY(r.total)}</b></td>
+      <td>${fmtUSD(r.total / (fxRates.USD || 6.74))}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+// ===== 图表 =====
+function hourlyCostUsd(p, h) {
+  const hh = parseInt(h.date.slice(11,13), 10);
+  const pr = priceForHour(p, hh);
+  if (!pr) return 0;
+  const toUSD = fxRates[pr.currency] != null && fxRates.USD ? fxRates[pr.currency] / fxRates.USD : 1;
+  return (h.in*pr.in + h.out*pr.out + h.cache*pr.cacheRead)/1e6 * toUSD;
+}
+
+function renderDailyChart() {
+  const section = $('chartSection');
+  if (!hourly) { section.style.display = 'none'; return; }
+  section.style.display = '';
+  const days = Object.keys(hourlyMeta.days || {}).sort();
+  if (!days.length) { section.style.display = 'none'; return; }
+
+  const sel = $('planSelect');
+  const prevSel = Array.from(sel.selectedOptions).map(o => o.value);
+  const plottable = providers.filter(p => p.prices && p.prices.length);
+  sel.innerHTML = '';
+  plottable.forEach(p => {
+    const o = document.createElement('option');
+    o.value = p.id; o.textContent = p.name;
+    sel.appendChild(o);
+  });
+  plottable.forEach(p => {
+    sel.querySelector(`option[value="${p.id}"]`).selected = prevSel.includes(p.id) || prevSel.length === 0;
+  });
+  const active = plottable.filter(p => Array.from(sel.selectedOptions).map(o => o.value).includes(p.id));
+
+  const dayUsage = days.map(day => {
+    let tin=0, tout=0, tc=0;
+    hourly.forEach(h => { if (h.date.slice(0,10) === day) { tin+=h.in; tout+=h.out; tc+=h.cache; } });
+    return {
+      inM: tin/1e6, outM: tout/1e6, cacheM: tc/1e6,
+      // 缓存命中率 = cache/(cache+input)，无输入数据时为 null（不标注）
+      hitPct: (tc + tin) > 0 ? tc/(tc+tin)*100 : null,
+    };
+  });
+
+  const costSeries = active.map(p => ({
+    name: p.name,
+    type: 'line',
+    yAxisIndex: 1,
+    smooth: true,
+    symbol: 'circle',
+    symbolSize: 4,
+    data: days.map(day => {
+      let c = 0;
+      hourly.forEach(h => { if (h.date.slice(0,10) === day) c += hourlyCostUsd(p, h); });
+      return +c.toFixed(3);
+    }),
+  }));
+
+  const option = {
+    backgroundColor: 'transparent',
+    tooltip: { trigger: 'axis', backgroundColor: '#1d2130', borderColor: '#2a2f42', textStyle: { color: '#e6e9f0', fontSize: 12 }, axisPointer: { type: 'shadow' } },
+    legend: { data: ['缓存 (M)', '输入 (M)', '输出 (M)', ...active.map(p => p.name)], textStyle: { color: '#8b93a7', fontSize: 11 }, top: 0, type: 'scroll' },
+    grid: { left: 55, right: 60, top: 40, bottom: 40 },
+    xAxis: { type: 'category', data: days.map(d => d.slice(5)), axisLabel: { color: '#8b93a7', fontSize: 10, rotate: 45 }, axisLine: { lineStyle: { color: '#2a2f42' } } },
+    yAxis: [
+      { type: 'value', name: '用量 (M tokens)', nameTextStyle: { color: '#8b93a7' }, axisLabel: { color: '#8b93a7', fontSize: 10 }, splitLine: { lineStyle: { color: '#222636' } } },
+      { type: 'value', name: '费用 (USD)', nameTextStyle: { color: '#8b93a7' }, axisLabel: { color: '#8b93a7', fontSize: 10 }, splitLine: { show: false } }
+    ],
+    series: [
+      { name: '缓存 (M)', type: 'bar', stack: 'usage', data: dayUsage.map(d => +d.cacheM.toFixed(2)), itemStyle: { color: '#3b82f6' } },
+      { name: '输入 (M)', type: 'bar', stack: 'usage', data: dayUsage.map(d => +d.inM.toFixed(2)), itemStyle: { color: '#f59e0b' } },
+      { name: '输出 (M)', type: 'bar', stack: 'usage', data: dayUsage.map(d => +d.outM.toFixed(2)), itemStyle: { color: '#10b981' },
+        markPoint: {
+          // 注意：ECharts 5.5 中 symbol:'none' 的 markPoint 不渲染 label，须用透明小圆点
+          symbol: 'circle',
+          symbolSize: 3,
+          itemStyle: { color: 'rgba(0,0,0,0)' },
+          label: {
+            show: true, position: 'top', distance: 1,
+            formatter: p => p.data.hitPct != null ? p.data.hitPct.toFixed(1) + '%' : '',
+            fontSize: 9, color: '#8b93a7',
+          },
+          data: dayUsage.map((d, i) => ({ coord: [i, d.cacheM + d.inM + d.outM], hitPct: d.hitPct })),
+        }
+      },
+      ...costSeries,
+    ],
+    color: ['#3b82f6', '#f59e0b', '#10b981', '#8b5cf6', '#ec4899', '#06b6d4', '#f97316', '#84cc16'],
+  };
+
+  if (!window.dailyChart || typeof window.dailyChart.setOption !== 'function') {
+    window.dailyChart = echarts.init($('dailyChart'));
+    // 点击月度图柱子 → 联动切换小时图日期
+    window.dailyChart.on('click', params => {
+      if (!params || params.dataIndex == null) return;
+      const ds = Object.keys(hourlyMeta.days || {}).sort();
+      const d = ds[params.dataIndex];
+      if (d && $('daySelect')) { $('daySelect').value = d; renderHourlyChart(); }
+    });
+  }
+  window.dailyChart.setOption(option, true);
+  window.dailyChart.resize();
+}
+
+// 某日 24 小时详情图（与月度图同款样式，X = 24 小时）
+function renderHourlyChart() {
+  const days = Object.keys(hourlyMeta.days || {}).sort();
+  if (!hourly || !days.length) return;
+  const daySel = $('daySelect');
+  const prev = daySel.value;
+  daySel.innerHTML = '';
+  days.forEach(d => {
+    const o = document.createElement('option');
+    o.value = d; o.textContent = d;
+    daySel.appendChild(o);
+  });
+  // 默认展示最早的一天；显式设置选中值（重建 options 后 select 默认回第一项）
+  daySel.value = days.includes(prev) ? prev : days[0];
+  const day = daySel.value;
+
+  // 当天每小时用量（缺失小时补 0）
+  const perH = {};
+  hourly.forEach(h => { if (h.date.slice(0,10) === day) perH[parseInt(h.date.slice(11,13),10)] = h; });
+  const hrs = Array.from({length:24}, (_,i) => String(i).padStart(2,'0') + ':00');
+  const usage = hrs.map((_,hh) => {
+    const h = perH[hh] || { in:0, out:0, cache:0 };
+    return {
+      inM: h.in/1e6, outM: h.out/1e6, cacheM: h.cache/1e6,
+      // 缓存命中率 = cache/(cache+input)，缺失/无数据小时为 null（不标注）
+      hitPct: (h.cache + h.in) > 0 ? h.cache/(h.cache+h.in)*100 : null,
+    };
+  });
+
+  const sel = $('planSelect');
+  const active = providers.filter(p => p.prices && p.prices.length && Array.from(sel.selectedOptions).map(o => o.value).includes(p.id));
+  const costSeries = active.map(p => ({
+    name: p.name,
+    type: 'line',
+    yAxisIndex: 1,
+    smooth: true,
+    symbol: 'circle',
+    symbolSize: 4,
+    data: hrs.map((_,hh) => { const h = perH[hh]; return h ? +hourlyCostUsd(p, h).toFixed(4) : 0; }),
+  }));
+
+  const option = {
+    backgroundColor: 'transparent',
+    tooltip: { trigger: 'axis', backgroundColor: '#1d2130', borderColor: '#2a2f42', textStyle: { color: '#e6e9f0', fontSize: 12 }, axisPointer: { type: 'shadow' } },
+    legend: { data: ['缓存 (M)', '输入 (M)', '输出 (M)', ...active.map(p => p.name)], textStyle: { color: '#8b93a7', fontSize: 11 }, top: 0, type: 'scroll' },
+    grid: { left: 55, right: 60, top: 40, bottom: 40 },
+    xAxis: { type: 'category', data: hrs, axisLabel: { color: '#8b93a7', fontSize: 10, rotate: 45 }, axisLine: { lineStyle: { color: '#2a2f42' } } },
+    yAxis: [
+      { type: 'value', name: '用量 (M tokens)', nameTextStyle: { color: '#8b93a7' }, axisLabel: { color: '#8b93a7', fontSize: 10 }, splitLine: { lineStyle: { color: '#222636' } } },
+      { type: 'value', name: '费用 (USD)', nameTextStyle: { color: '#8b93a7' }, axisLabel: { color: '#8b93a7', fontSize: 10 }, splitLine: { show: false } }
+    ],
+    series: [
+      { name: '缓存 (M)', type: 'bar', stack: 'usage', data: usage.map(d => +d.cacheM.toFixed(2)), itemStyle: { color: '#3b82f6' } },
+      { name: '输入 (M)', type: 'bar', stack: 'usage', data: usage.map(d => +d.inM.toFixed(2)), itemStyle: { color: '#f59e0b' } },
+      { name: '输出 (M)', type: 'bar', stack: 'usage', data: usage.map(d => +d.outM.toFixed(2)), itemStyle: { color: '#10b981' },
+        markPoint: {
+          // 注意：ECharts 5.5 中 symbol:'none' 的 markPoint 不渲染 label，须用透明小圆点
+          symbol: 'circle',
+          symbolSize: 3,
+          itemStyle: { color: 'rgba(0,0,0,0)' },
+          label: {
+            show: true, position: 'top', distance: 1,
+            formatter: p => p.data.hitPct != null ? p.data.hitPct.toFixed(1) + '%' : '',
+            fontSize: 9, color: '#8b93a7',
+          },
+          data: usage.map((d, i) => ({ coord: [i, d.cacheM + d.inM + d.outM], hitPct: d.hitPct })),
+        }
+      },
+      ...costSeries,
+    ],
+    color: ['#3b82f6', '#f59e0b', '#10b981', '#8b5cf6', '#ec4899', '#06b6d4', '#f97316', '#84cc16'],
+  };
+
+  if (!window.hourlyChart || typeof window.hourlyChart.setOption !== 'function') {
+    window.hourlyChart = echarts.init($('hourlyChart'));
+  }
+  window.hourlyChart.setOption(option, true);
+  window.hourlyChart.resize();
+}
+
+$('planSelect').addEventListener('change', () => { if (hourly) { renderDailyChart(); renderHourlyChart(); } });
+$('daySelect').addEventListener('change', () => { if (hourly) renderHourlyChart(); });
+
+// ===== 汇率表 =====
+function renderFxRatesBox() {
+  const box = $('fxRatesBox');
+  box.innerHTML = '';
+  Object.entries(fxRates).forEach(([cur, rate]) => {
+    const w = document.createElement('div');
+    w.className = 'field';
+    w.style.width = '120px';
+    w.innerHTML = `<label>${cur} → CNY</label><input type="number" step="0.0001" value="${rate}" data-cur="${cur}">`;
+    box.appendChild(w);
+  });
+  box.querySelectorAll('input').forEach(inp => {
+    inp.addEventListener('change', async () => {
+      fxRates[inp.dataset.cur] = parseFloat(inp.value) || 1;
+      await fetch('/api/providers/fx', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fxRates }) });
+      compute();
+    });
+  });
+}
+
+// ===== 订阅管理弹窗 =====
+function openProviderModal() {
+  renderProviderList();
+  $('providerModal').style.display = 'block';
+}
+function closeProviderModal() { $('providerModal').style.display = 'none'; }
+
+function renderProviderList() {
+  const tbody = $('providerList');
+  tbody.innerHTML = '';
+  allProviders.forEach(p => {
+    const tr = document.createElement('tr');
+    if (p.enabled === false) tr.style.opacity = '0.45';
+    const rc = p.recharge || {};
+    const rcDesc = rc.type === 'fixed' ? `fixed ¥${(rc.fixedMonthly||0)*(fxRates[rc.currency]||6.74)}` : `mult ×${rc.rate} ${rc.currency}`;
+    tr.innerHTML = `
+      <td>${p.name}${p.enabled === false ? '（已禁用）' : ''}</td>
+      <td>${p.mode === 'subscription' ? '额度订阅' : '按量'}</td>
+      <td>${p.windows.map(w => `${w.type}:${w.limit}`).join(' ')}</td>
+      <td>${p.prices.length} 区间</td>
+      <td>${rcDesc}</td>
+      <td><button class="ghost" onclick="toggleProvider('${p.id}')">${p.enabled === false ? '启用' : '禁用'}</button></td>
+      <td><button onclick="editProvider('${p.id}')">编辑</button> <button class="ghost" onclick="copyProvider('${p.id}')">复制</button> <button class="ghost" onclick="deleteProvider('${p.id}')">删除</button></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function newProvider() {
+  $('providerFormTitle').textContent = '新增订阅';
+  $('providerForm').style.display = 'block';
+  $('providerForm').dataset.id = '';
+  $('pfName').value = '';
+  $('pfMode').value = 'subscription';
+  renderModeFields();
+  $('pfWindows').innerHTML = '<div class="row">' + windowRowHtml() + '</div>';
+  $('pfPrices').innerHTML = '';
+  addPriceRow();
+  $('pfRecharge').value = 'fixed';
+  renderRechargeFields();
+}
+
+function editProvider(id) {
+  const p = allProviders.find(x => x.id === id);
+  if (!p) return;
+  $('providerFormTitle').textContent = '编辑订阅：' + p.name;
+  $('providerForm').style.display = 'block';
+  $('providerForm').dataset.id = id;
+  $('pfName').value = p.name;
+  $('pfMode').value = p.mode;
+  renderModeFields();
+  $('pfWindows').innerHTML = '';
+  (p.windows || []).forEach(w => {
+    $('pfWindows').insertAdjacentHTML('beforeend', '<div class="row">' + windowRowHtml(w) + '</div>');
+  });
+  $('pfPrices').innerHTML = '';
+  (p.prices || []).forEach(pr => {
+    $('pfPrices').insertAdjacentHTML('beforeend', '<div class="row">' + priceRowHtml(pr) + '</div>');
+  });
+  if (!p.prices || !p.prices.length) addPriceRow();
+  $('pfRecharge').value = (p.recharge || {}).type || 'fixed';
+  renderRechargeFields();
+  if (p.recharge && p.recharge.type === 'multiplier') {
+    $('pfRate').value = p.recharge.rate;
+    $('pfRcCurrency').value = p.recharge.currency || 'USD';
+  } else {
+    $('pfFixed').value = (p.recharge && p.recharge.fixedMonthly) || 0;
+    $('pfRcCurrency').value = (p.recharge && p.recharge.currency) || 'USD';
+  }
+}
+
+function windowRowHtml(w) {
+  w = w || {};
+  return `
+    <div class="field" style="width:90px"><label>类型</label><select class="pf-win-type">
+      <option value="5h" ${w.type==='5h'?'selected':''}>5h</option>
+      <option value="day" ${w.type==='day'?'selected':''}>天</option>
+      <option value="week" ${w.type==='week'?'selected':''}>周</option>
+      <option value="month" ${w.type==='month'?'selected':''}>月</option>
+    </select></div>
+    <div class="field" style="width:110px"><label>额度</label><input class="pf-win-limit" type="number" step="0.01" value="${w.limit != null ? w.limit : ''}"></div>
+    <div class="field" style="width:80px"><label>币种</label><input class="pf-win-currency" value="${w.currency || 'USD'}" style="width:60px"></div>
+    <button class="ghost" onclick="this.closest('.row').remove()">✕</button>`;
+}
+
+function priceRowHtml(pr) {
+  pr = pr || {};
+  return `
+    <div class="field" style="width:80px"><label>起</label><input class="pf-p-start" type="time" step="3600" value="${pr.start || '00:00'}"></div>
+    <div class="field" style="width:80px"><label>止</label><input class="pf-p-end" type="time" step="3600" value="${pr.end || '24:00'}"></div>
+    <div class="field" style="width:90px"><label>in</label><input class="pf-p-in" type="number" step="0.001" value="${pr.in || 0}"></div>
+    <div class="field" style="width:90px"><label>out</label><input class="pf-p-out" type="number" step="0.001" value="${pr.out || 0}"></div>
+    <div class="field" style="width:90px"><label>cache</label><input class="pf-p-cache" type="number" step="0.0001" value="${pr.cacheRead || 0}"></div>
+    <div class="field" style="width:80px"><label>币种</label><input class="pf-p-currency" value="${pr.currency || 'USD'}" style="width:60px"></div>
+    <button class="ghost" onclick="this.closest('.row').remove()">✕</button>`;
+}
+
+function renderModeFields() {
+  const isSub = $('pfMode').value === 'subscription';
+  $('pfWindowsWrap').style.display = isSub ? '' : 'none';
+}
+function renderRechargeFields() {
+  const isMulti = $('pfRecharge').value === 'multiplier';
+  $('pfFixedWrap').style.display = isMulti ? 'none' : '';
+  $('pfMultiWrap').style.display = isMulti ? '' : 'none';
+}
+function addWindowRow() {
+  $('pfWindows').insertAdjacentHTML('beforeend', '<div class="row">' + windowRowHtml() + '</div>');
+}
+function addPriceRow() {
+  $('pfPrices').insertAdjacentHTML('beforeend', '<div class="row">' + priceRowHtml() + '</div>');
+}
+
+// 校验价格区间不重叠
+function validatePrices() {
+  const rows = Array.from($('pfPrices').querySelectorAll('.row'));
+  const ranges = rows.map(r => ({
+    s: parseInt(r.querySelector('.pf-p-start').value.slice(0,2), 10) || 0,
+    e: parseInt(r.querySelector('.pf-p-end').value.slice(0,2), 10) || 24,
+  }));
+  for (let i = 0; i < ranges.length; i++) {
+    for (let j = i + 1; j < ranges.length; j++) {
+      if (ranges[i].s < ranges[j].e && ranges[j].s < ranges[i].e) {
+        return `价格区间 ${i+1} 与 ${j+1} 重叠`;
+      }
+    }
+  }
+  return null;
+}
+
+async function saveProviderForm() {
+  const err = validatePrices();
+  if (err) { alert(err); return; }
+  const id = $('providerForm').dataset.id;
+  const p = {
+    name: $('pfName').value.trim(),
+    mode: $('pfMode').value,
+    windows: Array.from($('pfWindows').querySelectorAll('.row')).map(r => ({
+      type: r.querySelector('.pf-win-type').value,
+      limit: parseFloat(r.querySelector('.pf-win-limit').value) || 0,
+      currency: r.querySelector('.pf-win-currency').value.trim() || 'USD',
+    })),
+    prices: Array.from($('pfPrices').querySelectorAll('.row')).map(r => ({
+      start: r.querySelector('.pf-p-start').value || '00:00',
+      end: r.querySelector('.pf-p-end').value || '24:00',
+      in: parseFloat(r.querySelector('.pf-p-in').value) || 0,
+      out: parseFloat(r.querySelector('.pf-p-out').value) || 0,
+      cacheRead: parseFloat(r.querySelector('.pf-p-cache').value) || 0,
+      currency: r.querySelector('.pf-p-currency').value.trim() || 'USD',
+    })),
+    recharge: $('pfRecharge').value === 'fixed'
+      ? { type: 'fixed', fixedMonthly: parseFloat($('pfFixed').value) || 0, currency: $('pfRcCurrency').value.trim() || 'USD' }
+      : { type: 'multiplier', rate: parseFloat($('pfRate').value) || 0, currency: $('pfRcCurrency').value.trim() || 'USD' },
+  };
+  if (!p.name) { alert('名称必填'); return; }
+  try {
+    let r;
+    if (id) {
+      r = await fetch('/api/providers/' + id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) });
+    } else {
+      r = await fetch('/api/providers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) });
+    }
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    await loadProviders();
+    $('providerForm').style.display = 'none';
+    renderProviderList();
+    compute();
+  } catch (e) { alert('保存失败：' + e.message); }
+}
+
+async function deleteProvider(id) {
+  if (!confirm('确认删除该订阅？')) return;
+  try {
+    const r = await fetch('/api/providers/' + id, { method: 'DELETE' });
+    if (!r.ok) throw new Error((await r.json()).error || r.status);
+    await loadProviders();
+    renderProviderList();
+    compute();
+  } catch (e) { alert('删除失败：' + e.message); }
+}
+
+// 禁用/启用 provider
+async function toggleProvider(id) {
+  const p = allProviders.find(x => x.id === id);
+  if (!p) return;
+  try {
+    const r = await fetch('/api/providers/' + id, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: p.enabled === false ? true : false }),
+    });
+    if (!r.ok) throw new Error((await r.json()).error || r.status);
+    await loadProviders();
+    renderProviderList();
+    compute();
+  } catch (e) { alert('操作失败：' + e.message); }
+}
+
+// 复制 provider（深拷贝，新 id，名称加"副本"）
+async function copyProvider(id) {
+  const p = allProviders.find(x => x.id === id);
+  if (!p) return;
+  try {
+    const copy = JSON.parse(JSON.stringify(p));
+    delete copy.id;
+    copy.name = p.name + '（副本）';
+    copy.enabled = true;
+    const r = await fetch('/api/providers', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(copy),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    await loadProviders();
+    renderProviderList();
+    compute();
+  } catch (e) { alert('复制失败：' + e.message); }
+}
+
+async function resetProviders() {
+  if (!confirm('恢复默认订阅？当前自定义订阅将被覆盖。')) return;
+  await fetch('/api/providers/reset', { method: 'POST' });
+  await loadProviders();
+  renderProviderList();
+  compute();
+}
+
+// ===== 后端数据 =====
+async function loadProviders() {
+  try {
+    const r = await fetch('/api/providers');
+    const d = await r.json();
+    allProviders = d.providers || [];
+    providers = allProviders.filter(p => p.enabled !== false);  // 禁用项不参与任何计算
+    fxRates = d.fxRates || { USD: 6.74, CNY: 1 };
+    const btn = document.querySelector('button[onclick="openProviderModal()"]');
+    if (btn) btn.textContent = `⚙️ 管理订阅（${allProviders.length} 个）`;
+    renderFxRatesBox();
+    return true;
+  } catch (e) { return false; }
+}
+
+async function loadConfig() {
+  try {
+    const r = await fetch('/api/config');
+    const d = await r.json();
+    if (d.baseUrl) $('baseUrl').value = d.baseUrl;
+    $('connState').textContent = d.hasKey
+      ? `✓ 已配置 ${d.baseUrl}（admin key 已保存于后端）`
+      : '⚠️ 未配置 admin key，请填写并保存';
+    $('connState').className = d.hasKey ? 'hint ok' : 'hint err';
+    return d;
+  } catch (e) {
+    $('connState').textContent = '无法连接后端';
+    $('connState').className = 'hint err';
+    return null;
+  }
+}
+
+async function saveConfig() {
+  const base = $('baseUrl').value.trim().replace(/\/+$/, '');
+  const key = $('adminKey').value.trim();
+  const msg = $('connState');
+  if (!base || !key) { msg.textContent = '请填写 Base URL 和 Admin Key'; msg.className = 'hint err'; return; }
+  try {
+    const r = await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ baseUrl: base, adminKey: key }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    msg.textContent = '✓ 配置已保存';
+    msg.className = 'hint ok';
+    $('adminKey').value = '';
+  } catch (e) { msg.textContent = '保存失败：' + e.message; msg.className = 'hint err'; }
+}
+
+async function fetchFromAPI() {
+  const msg = $('fetchMsg');
+  const days = $('fetchDays').value;
+  msg.textContent = '拉取中（后端代理 sub2api）...';
+  msg.className = 'hint';
+  try {
+    const r = await fetch(`/api/usage?days=${days}`);
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    const trend = d.trend || [];
+    if (!trend.length) throw new Error('trend 数据为空');
+    $('hourlyJson').value = JSON.stringify(trend);
+    parseHourlyData();
+    msg.textContent = `✓ 拉取成功：${hourly.length} 小时 / ${hourlyMeta.dayCount} 天`;
+    msg.className = 'hint ok';
+  } catch (e) {
+    msg.textContent = '拉取失败：' + e.message;
+    msg.className = 'hint err';
+  }
+}
+
+// 数据模式切换
+$('dataMode').addEventListener('change', () => {
+  const m = $('dataMode').value;
+  $('manualInput').style.display = m === 'manual' ? '' : 'none';
+  $('hourlyInput').style.display = m === 'hourly' ? '' : 'none';
+  compute();
+});
+
+// 手动模式输入联动
+['inp','out','cache','pin','pout','pcache'].forEach(id => {
+  $(id).addEventListener('input', () => { if ($('dataMode').value === 'manual') compute(); });
+});
+
+// 初始化
+(async function init() {
+  const m = $('dataMode').value;
+  $('manualInput').style.display = m === 'manual' ? '' : 'none';
+  $('hourlyInput').style.display = m === 'hourly' ? '' : 'none';
+  await loadProviders();
+  const cfg = await loadConfig();
+  if (cfg && cfg.hasKey) {
+    await fetchFromAPI();
+  } else if (m === 'hourly' && typeof DEFAULT_HOURLY !== 'undefined' && DEFAULT_HOURLY.length) {
+    $('hourlyJson').value = JSON.stringify(DEFAULT_HOURLY);
+    parseHourlyData();
+  }
+  compute();
+})();
+</script>
+
+</body>
+</html>

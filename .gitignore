@@ -1,0 +1,9 @@
+# 敏感配置（sub2api 地址与 admin key），严禁提交
+config.json
+
+# 备份文件
+*.bak
+
+# 本地测试产物
+.playwright-mcp/
+node_modules/
